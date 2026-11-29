@@ -72,10 +72,15 @@ static class Program
             return sum;
         });
 
+        var compiledBytes   = Alloc("ink2 compiled", () => { var sum = 0; for (var i = 0 ; i < All.Length ; i++) sum += programs[i].Evaluate(empty, null, null).AsInt; return sum; });
+        var sourceBytes     = Alloc("ink2 from source", () => { var sum = 0; for (var i = 0 ; i < All.Length ; i++) sum += compiler.Compile(All[i], fold: false).Evaluate(empty, null, null).AsInt; return sum; });
+        var libraryBytes    = Alloc("uniink 1.4", () => { var sum = 0; for (var i = 0 ; i < All.Length ; i++) sum += Library(ink, All[i]); return sum; });
+
         Console.WriteLine();
-        Console.WriteLine($"compiled    : {compiled,8:0.0} ns   ({compiled / 1000.0:0.000} us)");
+        Console.WriteLine($"compiled    : {compiled,8:0.0} ns   ({compiled / 1000.0:0.000} us)   {compiledBytes,8:0.0} B");
+        Console.WriteLine($"from source : {fromSource,8:0.0} ns   ({fromSource / 1000.0:0.000} us)   {sourceBytes,8:0.0} B");
         Console.WriteLine($"from source : {fromSource,8:0.0} ns   ({fromSource / 1000.0:0.000} us)");
-        Console.WriteLine($"uniink 1.4  : {library,8:0.0} ns   ({library / 1000.0:0.000} us)");
+        Console.WriteLine($"uniink 1.4  : {library,8:0.0} ns   ({library / 1000.0:0.000} us)   {libraryBytes,8:0.0} B");
         Console.WriteLine($"speedup vs 1.4 : compiled {library / compiled:0.0}x , from source {library / fromSource:0.0}x");
     }
 
@@ -87,6 +92,22 @@ static class Program
         Arc.UniInk.InkValue.Release(value);
 
         return result;
+    }
+
+    /// <summary> Bytes allocated per iteration on this thread </summary>
+    private static double Alloc(string label, Func<int> body)
+    {
+        for (var i = 0 ; i < 5000 ; i++) body();
+
+        const int iterations = 5000;
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        for (var i = 0 ; i < iterations ; i++) body();
+
+        var after = GC.GetAllocatedBytesForCurrentThread();
+
+        return (after - before) / (double)iterations;
     }
 
     private static void Check(string name, int actual, int expected) =>
