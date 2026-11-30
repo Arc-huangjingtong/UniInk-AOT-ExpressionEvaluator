@@ -25,9 +25,9 @@ Same machine , same `Arc.UniInk.Benchmark` , both engines in one process ( the 1
 
 | Row | 1.4 | 2.0 | |
 |---|---|---|---|
-| `TEST_Arithmetic__UniInk` | 97.8 us | 6.01 us | 16.3x |
-| `TEST_Arithmetic__UniInk_Compiled` | 89.7 us | 5.77 us | 15.5x |
-| `TEST_IfStatement__UniInk` | 103.1 us | 0.92 us | 111x |
+| `TEST_Arithmetic__UniInk` | 100.568 us | 5.527 us | 18.2x |
+| `TEST_Arithmetic__UniInk_Compiled` | 93.288 us | 5.379 us | 17.3x |
+| `TEST_IfStatement__UniInk` | 105.847 us | 0.871 us | 121x |
 | allocated | 0 B | 0 B | |
 
 ### Removed

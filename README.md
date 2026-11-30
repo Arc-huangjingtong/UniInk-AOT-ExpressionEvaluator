@@ -83,23 +83,22 @@ Both files live in the `Arc.UniInk` namespace, so remember to add `using Arc.Uni
 - ### You can easy to extend the operator and function and more,because the code is clear and simple( about 2000 lines )
 - ### The performance is very good, the GC is 0 and the boxing is 0.
 
-| Method                               | Mean       | Error     | StdDev   | Ratio  | Gen0     | Gen1    | Allocated | Alloc Ratio |
-|------------------------------------- |-----------:|----------:|---------:|-------:|---------:|--------:|----------:|------------:|
-| TEST_Arithmetic__UniInk              |   6.008 us | 0.1193 us | 0.2541 us |   1.00 |        - |       - |         - |          NA |
-| TEST_Arithmetic__UniInk_Compiled     |   5.772 us | 0.1056 us | 0.1481 us |   0.95 |        - |       - |         - |          NA |
-| TEST_Arithmetic__UniInk_1_4          |  97.821 us | 1.9473 us | 1.9125 us |  16.16 |        - |       - |         - |          NA |
-| TEST_Arithmetic__UniInk_1_4_Compiled |  89.670 us | 1.1188 us | 0.9343 us |  14.96 |        - |       - |         - |          NA |
-| TEST_Arithmetic__ExpressionEvaluator | 659.546 us | 2.9961 us | 2.3391 us | 110.66 | 259.7656 |  3.9063 | 2175124 B |          NA |
-| TEST_Arithmetic__Sprache             | 808.245 us | 20.942 us | 59.410 us | 134.46 | 529.2969 | 94.7266 | 4423540 B |          NA |
-| TEST_Arithmetic__ParsecSharp         | 269.544 us | 2.1902 us | 1.7099 us |  45.22 | 201.6602 |  0.9766 | 1686898 B |          NA |
-| TEST_IfStatement__UniInk             |   0.924 us | 0.0096 us | 0.0080 us |   0.15 |        - |       - |         - |          NA |
-| TEST_IfStatement__UniInk_1_4         | 103.103 us | 1.7983 us | 1.9241 us |  16.92 |        - |       - |         - |          NA |
+| Method                               | Mean        | Error     | StdDev    | Ratio  | Gen0     | Gen1    | Allocated | Alloc Ratio |
+|------------------------------------- |------------:|----------:|----------:|-------:|---------:|--------:|----------:|------------:|
+| TEST_Arithmetic__UniInk_2_0          |    5.527 us | 0.0399 us | 0.0354 us |   1.00 |        - |       - |         - |          NA |
+| TEST_Arithmetic__UniInk_2_0_Compiled |    5.379 us | 0.0244 us | 0.0190 us |   0.97 |        - |       - |         - |          NA |
+| TEST_Arithmetic__UniInk_1_4          |  100.568 us | 0.0978 us | 0.0867 us |  18.20 |        - |       - |         - |          NA |
+| TEST_Arithmetic__UniInk_1_4_Compiled |   93.288 us | 0.0806 us | 0.0673 us |  16.88 |        - |       - |         - |          NA |
+| TEST_Arithmetic__ExpressionEvaluator |  753.469 us | 14.049 us | 18.755 us | 135.37 | 259.7656 |  3.9063 | 2175124 B |          NA |
+| TEST_Arithmetic__Sprache             | 1129.959 us | 14.376 us | 14.119 us | 204.57 | 529.2969 | 95.7031 | 4423513 B |          NA |
+| TEST_Arithmetic__ParsecSharp         |  324.266 us |  1.244 us |  1.039 us |  58.69 | 201.6602 |  0.9766 | 1686898 B |          NA |
+| TEST_IfStatement__UniInk_2_0         |    0.871 us | 0.0009 us | 0.0007 us |   0.16 |        - |       - |         - |          NA |
+| TEST_IfStatement__UniInk_1_4         |  105.847 us | 0.1050 us | 0.0982 us |  19.15 |        - |       - |         - |          NA |
 
 `TEST_Arithmetic__*_1_4` rows are the previous engine , kept as a copy under
 [Arc.UniInk.Benchmark/Legacy](Arc.UniInk.Benchmark/Legacy) so both versions can be measured in one process — they are
-the fair A/B. `TEST_IfStatement__UniInk` runs the same four arithmetic expressions, each wrapped in its own `if`, and
-is 111x faster than the same row on the old engine because the script is compiled once instead of re-lexed per
-evaluation.
+the fair A/B. The `IfStatement` rows run the same four arithmetic expressions, each wrapped in its own `if`, and the
+new engine is 121x faster on them because the script is compiled once and cached instead of re-lexed per evaluation.
 
 summary : UniInk is fast , and UniInk support more features. would you like to try it?
 

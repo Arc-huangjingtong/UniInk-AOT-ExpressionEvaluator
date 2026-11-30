@@ -63,7 +63,7 @@
 
 
         [Benchmark(Baseline = true)]
-        public void TEST_Arithmetic__UniInk()
+        public void TEST_Arithmetic__UniInk_2_0()
         {
             var result1 = EvaluateInt(TEST_INPUT_ARITHMETIC_INT_01);
             var result2 = EvaluateInt(TEST_INPUT_ARITHMETIC_INT_02);
@@ -77,7 +77,7 @@
 
 
         [Benchmark]
-        public void TEST_Arithmetic__UniInk_Compiled()
+        public void TEST_Arithmetic__UniInk_2_0_Compiled()
         {
             // ExecuteProcess hands out an InkValue that the caller owns : read it with GetResult_Int ,
             // which releases the instance back to the pool ( otherwise the benchmark allocates 4 x 392 B per op )
@@ -217,3 +217,15 @@
     }
 
 }
+
+//     | Method                               | Mean           | Error        | StdDev       | Ratio  | RatioSD | Gen0     | Gen1    | Allocated | Alloc Ratio |
+//     |------------------------------------- |---------------:|-------------:|-------------:|-------:|--------:|---------:|--------:|----------:|------------:|
+//     | TEST_Arithmetic__UniInk_2_0          |     5,526.9 ns |     39.87 ns |     35.35 ns |   1.00 |    0.00 |        - |       - |         - |          NA |
+//     | TEST_Arithmetic__UniInk_1_4          |   100,568.4 ns |     97.78 ns |     86.68 ns |  18.20 |    0.12 |        - |       - |         - |          NA |
+//     | TEST_Arithmetic__UniInk_2_0_Compiled |     5,378.9 ns |     24.39 ns |     19.04 ns |   0.97 |    0.01 |        - |       - |         - |          NA |
+//     | TEST_Arithmetic__UniInk_1_4_Compiled |    93,288.1 ns |     80.57 ns |     67.28 ns |  16.88 |    0.11 |        - |       - |         - |          NA |
+//     | TEST_Arithmetic__ExpressionEvaluator |   753,469.0 ns | 14,048.92 ns | 18,754.90 ns | 135.37 |    3.09 | 259.7656 |  3.9063 | 2175124 B |          NA |
+//     | TEST_Arithmetic__Sprache             | 1,129,959.4 ns | 14,375.91 ns | 14,119.07 ns | 204.57 |    2.65 | 529.2969 | 95.7031 | 4423513 B |          NA |
+//     | TEST_Arithmetic__ParsecSharp         |   324,265.8 ns |  1,244.19 ns |  1,038.96 ns |  58.69 |    0.44 | 201.6602 |  0.9766 | 1686898 B |          NA |
+//     | TEST_IfStatement__UniInk_2_0         |       871.3 ns |      0.85 ns |      0.66 ns |   0.16 |    0.00 |        - |       - |         - |          NA |
+//     | TEST_IfStatement__UniInk_1_4         |   105,846.8 ns |    105.02 ns |     98.23 ns |  19.15 |    0.13 |        - |       - |         - |          NA |

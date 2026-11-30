@@ -11,9 +11,9 @@
 | 示例测试 | 27 / 27 | **27 / 27** |
 | 解决方案构建 | 0 警告 | **0 警告** |
 | 代码 | 2 685 + 414 = **3 099 行 / 2 文件** | **1 978 行 / 1 文件**（−36%） |
-| `TEST_Arithmetic__UniInk` | 97.8 µs | **6.01 µs（16.3×）** |
-| `TEST_Arithmetic__UniInk_Compiled` | 89.7 µs | **5.77 µs（15.5×）** |
-| `TEST_IfStatement__UniInk` | 103.1 µs | **0.92 µs（111×）** |
+| `TEST_Arithmetic__UniInk` | 100.6 µs | **5.53 µs（18.2×）** |
+| `TEST_Arithmetic__UniInk_Compiled` | 93.3 µs | **5.38 µs（17.3×）** |
+| `TEST_IfStatement__UniInk` | 105.8 µs | **0.87 µs（121×）** |
 | 分配 | 0 B | **0 B** |
 
 数字来自 `Arc.UniInk.Benchmark` , 两个引擎在**同一进程、同一份基准**里跑 ——
