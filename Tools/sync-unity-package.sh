@@ -49,7 +49,8 @@ if [[ -n "$skill_version" && "$skill_version" != "$version" ]]; then
 fi
 
 # ---------- sources ----------
-for file in UniInk.cs UniInk.Extensions.cs; do
+# 2.0 is one file : the engine and the 1.4 surface live in UniInk.cs
+for file in UniInk.cs; do
     if ! diff -q "$ROOT/Arc.UniInk/$file" "$PACKAGE/Runtime/$file" >/dev/null 2>&1; then
         echo "source drift: Runtime/$file"
         if [[ $CHECK -eq 1 ]]; then
@@ -60,6 +61,17 @@ for file in UniInk.cs UniInk.Extensions.cs; do
         fi
     fi
 done
+
+# a file that is no longer a source must not linger in the package
+if [[ -f "$PACKAGE/Runtime/UniInk.Extensions.cs" ]]; then
+    if [[ $CHECK -eq 1 ]]; then
+        echo "source leftover: Runtime/UniInk.Extensions.cs ( merged into UniInk.cs )"
+        status=1
+    else
+        rm -f "$PACKAGE/Runtime/UniInk.Extensions.cs" "$PACKAGE/Runtime/UniInk.Extensions.cs.meta"
+        echo "removed UniInk.Extensions.cs ( merged into UniInk.cs )"
+    fi
+fi
 
 # ---------- agent skill ----------
 SKILL_SRC="$ROOT/.agents/skills/uniink"

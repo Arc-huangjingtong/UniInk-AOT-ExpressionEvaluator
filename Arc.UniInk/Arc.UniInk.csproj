@@ -20,9 +20,7 @@
     <PropertyGroup>
         <PackageId>Arc.UniInk</PackageId>
         <Title>UniInk - AOT Expression Evaluator</Title>
-        <Version>1.4.0</Version>
-        <!-- InkEngine=2 compiles the bytecode engine instead of the 1.4 one ; both files stay in the repository -->
-        <DefineConstants Condition="'$(InkEngine)' == '2'">$(DefineConstants);INK2</DefineConstants>
+        <Version>2.0.0</Version>
         <!-- the assembly and file version follow <Version> : one place to bump -->
         <AssemblyVersion>$(Version)</AssemblyVersion>
         <FileVersion>$(Version)</FileVersion>

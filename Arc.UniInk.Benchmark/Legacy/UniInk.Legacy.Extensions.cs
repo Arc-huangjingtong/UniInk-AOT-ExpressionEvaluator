@@ -1,5 +1,4 @@
-﻿#if !INK2
-namespace Arc.UniInk
+﻿namespace Arc.UniInk.Legacy
 {
 
     /* ================================================== SUMMARY  ================================================== */
@@ -413,4 +412,3 @@ namespace Arc.UniInk
     public partial class UniInk { }
 
 }
-#endif

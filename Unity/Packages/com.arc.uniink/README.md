@@ -22,7 +22,7 @@ https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator.git?path=Uni
 openupm add com.arc.uniink
 ```
 
-**Manual** : copy `Runtime/UniInk.cs` ( and `Runtime/UniInk.Extensions.cs` if you need `if` )
+**Manual** : copy `Runtime/UniInk.cs` — it is the whole evaluator
 into `Assets/`. Both files live in the `Arc.UniInk` namespace.
 
 ## Usage
@@ -37,7 +37,7 @@ var answer = value.GetResult_Int();      // reads it and returns it to the pool
 ```
 
 ```csharp
-// typed helpers ( UniInk.Extensions.cs ) release the value internally
+// the typed helpers release the value internally
 var result = ink.EvaluateInt("if ( 1 < 2 ) { return 1 } else { return 2 }"); // 1
 ```
 

@@ -5,7 +5,7 @@ license: MIT
 compatibility: .NET Standard 2.0+ or Unity 2021.3+ (C# 9, IL2CPP supported). No runtime dependencies, no network, works offline.
 metadata:
   package: Arc.UniInk
-  version: "1.4.0"
+  version: "2.0.0"
   min-unity: "2021.3"
   min-dotnet: "netstandard2.0"
   repository: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator
@@ -13,8 +13,8 @@ metadata:
 
 # UniInk
 
-UniInk evaluates **expressions and mini-scripts** written in a small C#-like language. One file
-( `UniInk.cs` ) plus an optional extension file ( `UniInk.Extensions.cs` for `if` / `else` ). It never uses
+UniInk evaluates **expressions and mini-scripts** written in a small C#-like language. Since 2.0 the whole
+evaluator is one file , `UniInk.cs` — `if` / `else` compiles to jumps , there is no extension file any more. It never uses
 reflection, boxes nothing on the common path and allocates nothing per evaluation — as long as the caller
 follows the release contract below.
 
@@ -33,7 +33,7 @@ var answer = value.GetResult_Int();       // 7 , and the instance goes back to t
 ```
 
 ```csharp
-// if / else lives in UniInk.Extensions.cs ( same namespace )
+// if / else is compiled to jumps by the same file
 var r = ink.EvaluateInt("if ( hp < 20 ) { return 1 } else { return 0 }");
 ```
 
@@ -50,7 +50,7 @@ var r = ink.EvaluateInt("if ( hp < 20 ) { return 1 } else { return 0 }");
 | The task asks for… | Do this |
 |---|---|
 | a formula with numbers and comparison | plain `Evaluate` , see [references/syntax.md](references/syntax.md) |
-| a condition with branches | `Evaluate_IfStatement` / `EvaluateInt` from `UniInk.Extensions.cs` |
+| a condition with branches | `Evaluate_IfStatement` / `EvaluateInt`, both in `UniInk.cs` |
 | reading a game value inside the expression | `RegisterVariable` ( a cell ) , then assign to it to write back |
 | a value that must refresh on each read | `InkValue.SetGetter` |
 | writing an assignment back into your own field | `InkValue.SetSetter` or `RegisterVariable( name , cell , setter )` |
@@ -78,7 +78,7 @@ var r = ink.EvaluateInt("if ( hp < 20 ) { return 1 } else { return 0 }");
 |---|---|
 | .NET | `dotnet add package Arc.UniInk` ( `netstandard2.0` + `netstandard2.1` ) |
 | Unity 2021.3+ | Package Manager → git URL `…?path=Unity/Packages/com.arc.uniink` , or the `.tgz` / `.unitypackage` from the releases |
-| copy | drop `UniInk.cs` ( required ) and `UniInk.Extensions.cs` ( optional ) into the project |
+| copy | drop `UniInk.cs` into the project — it is the whole evaluator |
 
 Start from [assets/UniInkSetup.cs](assets/UniInkSetup.cs) — a MonoBehaviour that evaluates an expression ,
 guards the result and reports `InkSyntaxException` with its position.

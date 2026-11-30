@@ -4,6 +4,46 @@ All notable changes to **UniInk** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - unreleased
+
+The engine is replaced. The language , the public surface and the single file design stay ; what runs underneath is
+a compiler and a stack machine instead of a token table with an operator scan.
+
+### Changed
+
+- `UniInk.cs` reads the source once , emits instructions and evaluates them in a switch loop. Variables and
+  functions become slot numbers at compile time , constants are folded as they appear , and a program is cached by
+  its source , so a rule evaluated every frame is compiled once
+- `UniInk.Extensions.cs` is gone : `if` / `else` compiles to jumps , and `Evaluate_IfStatement` , `EvaluateInt` ,
+  `EvaluateBool` and `RemoveComments` live in `UniInk.cs`
+- one file , 1 978 lines against 3 099 in the two files of 1.4 , comments included ( −36 % )
+
+### Performance
+
+Same machine , same `Arc.UniInk.Benchmark` , both engines in one process ( the 1.4 engine now lives in
+`Arc.UniInk.Benchmark/Legacy/` as the A/B reference ) :
+
+| Row | 1.4 | 2.0 | |
+|---|---|---|---|
+| `TEST_Arithmetic__UniInk` | 97.8 us | 6.01 us | 16.3x |
+| `TEST_Arithmetic__UniInk_Compiled` | 89.7 us | 5.77 us | 15.5x |
+| `TEST_IfStatement__UniInk` | 103.1 us | 0.92 us | 111x |
+| allocated | 0 B | 0 B | |
+
+### Removed
+
+- `InkOperator` : the public operator table was the engine's own data structure , nothing in the repository used it
+- the token list internals of `InkSyntaxList` and `InkEvalContext` ; `InkSyntaxList` is now an opaque handle that
+  `CompileLexerAndFill` returns and `ExecuteProcess` runs , so `Recover` and `ReleaseInkSyntaxList` exist and do
+  nothing
+
+### Fixed
+
+- a getter fires once per occurrence of the name , so `RR` queues two moves , and a cached program replays its
+  getters on every run
+- an identifier that is not registered is split into the longest registered prefix , so `RR` reads as two `R`
+- `GetResult_*` reports a wrong result type instead of returning `0`
+
 ## [1.4.0] - 2026-11-28
 
 ### Added
@@ -160,6 +200,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 - NuGet packaging and the first published workflow
 
+[2.0.0]: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/compare/ver1.4...HEAD
 [1.4.0]: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/compare/ver1.3.6...ver1.4
 [1.3.6]: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/compare/ver1.3.5...ver1.3.6
 [1.3.5]: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/compare/ver1.3...ver1.3.5

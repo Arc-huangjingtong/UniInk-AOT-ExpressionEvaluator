@@ -10,7 +10,7 @@ namespace Arc.UniInk.Samples
         [Tooltip("Expression to evaluate. See the README for the supported syntax.")]
         [SerializeField] private string expression = "1 + 2 * 3";
 
-        [Tooltip("Expression evaluated as an if statement ( UniInk.Extensions.cs ).")]
+        [Tooltip("Expression evaluated as an if statement.")]
         [SerializeField] private string ifStatement = "if ( 1 < 2 ) { return 1 } else { return 2 }";
 
         private readonly UniInk ink = new();

@@ -80,13 +80,12 @@ def readme_text(version: str) -> str:
 
 AOT-friendly, zero-allocation C# expression & mini-script evaluator for Unity IL2CPP.
 
-- `UniInk.cs` — the evaluator ( required )
-- `UniInk.Extensions.cs` — `if` / `else` statement support and the typed helpers ( optional )
+- `UniInk.cs` — the whole evaluator : expressions , `if` / `else` and the typed helpers
 - `Samples/BasicEvaluation/UniInkSample.cs` — a MonoBehaviour example
 - `Skills/uniink/SKILL.md` — a skill for AI coding agents ( optional )
 - the `.cs` template of the skill ships with the UPM sample , not here : Unity compiles every .cs under Assets
 
-Both sources live in the `Arc.UniInk` namespace : `using Arc.UniInk;`
+It lives in the `Arc.UniInk` namespace : `using Arc.UniInk;`
 
 ```csharp
 var ink = new UniInk();
@@ -105,7 +104,6 @@ def collect() -> list[tuple[str, bytes | None]]:
 
     entries.append((PREFIX, None))
     entries.append((f'{PREFIX}/UniInk.cs', (SRC / 'UniInk.cs').read_bytes()))
-    entries.append((f'{PREFIX}/UniInk.Extensions.cs', (SRC / 'UniInk.Extensions.cs').read_bytes()))
     entries.append((f'{PREFIX}/README.md', readme_text(version).encode('utf-8')))
     entries.append((f'{PREFIX}/Samples', None))
     entries.append((f'{PREFIX}/Samples/BasicEvaluation', None))

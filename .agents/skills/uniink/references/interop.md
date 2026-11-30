@@ -52,6 +52,6 @@ ink.RegisterVariable("hp", InkValue.GetIntValue(0), value => health = value.Valu
 |---|---|
 | .NET | `dotnet add package Arc.UniInk` |
 | Unity 2021.3+ | git URL `...?path=Unity/Packages/com.arc.uniink` , or the tarball / `.unitypackage` from the releases |
-| copy | drop `UniInk.cs` ( and optionally `UniInk.Extensions.cs` ) into the project |
+| copy | drop `UniInk.cs` into the project , it is the whole evaluator |
 
 The package ships the sources , not a dll , so IL2CPP compiles and strips them like your own code.

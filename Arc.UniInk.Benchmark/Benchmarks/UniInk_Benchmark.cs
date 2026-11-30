@@ -4,6 +4,7 @@
     // ReSharper disable UnusedVariable
     using System;
     using BenchmarkDotNet.Attributes;
+    using Legacy = Arc.UniInk.Legacy;
     using CodingSeb.ExpressionEvaluator;
     using ParsecSharp.Examples;
     using Sprache.Calc;
@@ -148,6 +149,69 @@
             if (test is InkValue value)
             {
                 InkValue.Release(value);
+            }
+        }
+
+
+        /*============================================================================================================*/
+        /*  The 1.4 engine , kept as a copy under Legacy/ so the two can be measured side by side                    */
+        /*============================================================================================================*/
+
+        private static readonly Legacy.UniInk            LegacyInk = new();
+        private static readonly Legacy.InkSyntaxList      LegacyCompiled01 = LegacyInk.CompileLexerAndFill(TEST_INPUT_ARITHMETIC_INT_01, 0, TEST_INPUT_ARITHMETIC_INT_01.Length - 1);
+        private static readonly Legacy.InkSyntaxList      LegacyCompiled02 = LegacyInk.CompileLexerAndFill(TEST_INPUT_ARITHMETIC_INT_02, 0, TEST_INPUT_ARITHMETIC_INT_02.Length - 1);
+        private static readonly Legacy.InkSyntaxList      LegacyCompiled03 = LegacyInk.CompileLexerAndFill(TEST_INPUT_ARITHMETIC_INT_03, 0, TEST_INPUT_ARITHMETIC_INT_03.Length - 1);
+        private static readonly Legacy.InkSyntaxList      LegacyCompiled04 = LegacyInk.CompileLexerAndFill(TEST_INPUT_ARITHMETIC_INT_04, 0, TEST_INPUT_ARITHMETIC_INT_04.Length - 1);
+
+        private static int LegacyEvaluateInt(string expression)
+        {
+            var value  = LegacyInk.Evaluate(expression);
+            var result = value!.ValueInt;
+
+            Legacy.InkValue.Release(value);
+
+            return result;
+        }
+
+        [Benchmark]
+        public void TEST_Arithmetic__UniInk_1_4()
+        {
+            var result1 = LegacyEvaluateInt(TEST_INPUT_ARITHMETIC_INT_01);
+            var result2 = LegacyEvaluateInt(TEST_INPUT_ARITHMETIC_INT_02);
+            var result3 = LegacyEvaluateInt(TEST_INPUT_ARITHMETIC_INT_03);
+            var result4 = LegacyEvaluateInt(TEST_INPUT_ARITHMETIC_INT_04);
+
+#if DEBUG
+            Console.WriteLine(result1 + "|" + result2 + "|" + result3 + "|" + result4);
+#endif
+        }
+
+        [Benchmark]
+        public void TEST_Arithmetic__UniInk_1_4_Compiled()
+        {
+            var result1 = Legacy.UniInk.ExecuteProcess(LegacyCompiled01).GetResult_Int();
+            var result2 = Legacy.UniInk.ExecuteProcess(LegacyCompiled02).GetResult_Int();
+            var result3 = Legacy.UniInk.ExecuteProcess(LegacyCompiled03).GetResult_Int();
+            var result4 = Legacy.UniInk.ExecuteProcess(LegacyCompiled04).GetResult_Int();
+
+            Legacy.InkSyntaxList.Recover(LegacyCompiled01);
+            Legacy.InkSyntaxList.Recover(LegacyCompiled02);
+            Legacy.InkSyntaxList.Recover(LegacyCompiled03);
+            Legacy.InkSyntaxList.Recover(LegacyCompiled04);
+
+#if DEBUG
+            Console.WriteLine(result1 + "|" + result2 + "|" + result3 + "|" + result4);
+#endif
+        }
+
+        [Benchmark]
+        public void TEST_IfStatement__UniInk_1_4()
+        {
+            var test = LegacyInk.Evaluate_IfStatement(TEST_INPUT_IF_STATEMENT);
+
+            if (test is Legacy.InkValue value)
+            {
+                Legacy.InkValue.Release(value);
             }
         }
     }
