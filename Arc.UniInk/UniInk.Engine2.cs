@@ -172,6 +172,8 @@ namespace Arc.UniInk
         /// <summary> Read an int and give the cell back </summary>
         public int GetResult_Int()
         {
+            if (ValueType != TypeCode.Int32) throw new InkSyntaxException($"the value type is not [TypeCode.Int32] , it is [TypeCode.{ValueType}]");
+
             var result = ValueInt;
             Release(this);
 
@@ -180,6 +182,8 @@ namespace Arc.UniInk
 
         public float GetResult_Float()
         {
+            if (ValueType != TypeCode.Single) throw new InkSyntaxException($"the value type is not [TypeCode.Single] , it is [TypeCode.{ValueType}]");
+
             var result = ValueFloat;
             Release(this);
 
@@ -188,6 +192,8 @@ namespace Arc.UniInk
 
         public double GetResult_Double()
         {
+            if (ValueType != TypeCode.Double) throw new InkSyntaxException($"the value type is not [TypeCode.Double] , it is [TypeCode.{ValueType}]");
+
             var result = ValueDouble;
             Release(this);
 
@@ -196,6 +202,8 @@ namespace Arc.UniInk
 
         public bool GetResult_Bool()
         {
+            if (ValueType != TypeCode.Boolean) throw new InkSyntaxException($"the value type is not [TypeCode.Boolean] , it is [TypeCode.{ValueType}]");
+
             var result = ValueBool;
             Release(this);
 
@@ -204,6 +212,8 @@ namespace Arc.UniInk
 
         public char GetResult_Char()
         {
+            if (ValueType != TypeCode.Char) throw new InkSyntaxException($"the value type is not [TypeCode.Char] , it is [TypeCode.{ValueType}]");
+
             var result = ValueChar;
             Release(this);
 
@@ -212,6 +222,8 @@ namespace Arc.UniInk
 
         public string GetResult_String()
         {
+            if (ValueType != TypeCode.String) throw new InkSyntaxException($"the value type is not [TypeCode.String] , it is [TypeCode.{ValueType}]");
+
             var result = ValueString;
             Release(this);
 
@@ -220,6 +232,8 @@ namespace Arc.UniInk
 
         public object GetResult_Object()
         {
+            if (ValueType != TypeCode.Object) throw new InkSyntaxException($"the value type is not [TypeCode.Object] , it is [TypeCode.{ValueType}]");
+
             var result = ValueObject;
             Release(this);
 
@@ -239,6 +253,39 @@ namespace Arc.UniInk
         public static implicit operator char(InkValue value) => value.ValueChar;
 
         public static implicit operator string(InkValue value) => value.ValueString;
+
+        /*-----------------------------------------------  1.4 compatibility  -------------------------------------------*/
+
+        public InkValue Clone() => Clone(this);
+
+        /// <summary> Identity , not value : two pool cells that look alike are still different instances </summary>
+        public override bool Equals(object other) => ReferenceEquals(this, other);
+
+        public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+
+        public static InkValue operator +(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Add, left, right);
+
+        public static InkValue operator -(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Subtract, left, right);
+
+        public static InkValue operator *(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Multiply, left, right);
+
+        public static InkValue operator /(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Divide, left, right);
+
+        public static InkValue operator %(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Modulo, left, right);
+
+        public static InkValue operator <(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Less, left, right);
+
+        public static InkValue operator >(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Greater, left, right);
+
+        public static InkValue operator <=(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.LessEq, left, right);
+
+        public static InkValue operator >=(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.GreaterEq, left, right);
+
+        public static InkValue operator ==(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Equal, left, right);
+
+        public static InkValue operator !=(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.NotEqual, left, right);
+
+        public static InkValue operator !(InkValue value) => InkOperatorMath.Not(value);
     }
 
     /*================================================================================================================*/
@@ -298,6 +345,11 @@ namespace Arc.UniInk
                 Data["caret"] = new string(' ', Math.Max(0, position)) + "^";
             }
         }
+
+        public InkSyntaxException(string message) : this(message, -1, null) { }
+
+        /// <summary> Attach the position and the source after the fact , as 1.4 did </summary>
+        public InkSyntaxException WithLocation(int position, string expression) => new(Message, position, expression);
 
         public int    Position   { get; }
 
@@ -421,6 +473,9 @@ namespace Arc.UniInk
         private int position;
 
         public InkLexer(string source) => this.source = source;
+
+        /// <summary> Step back so the tail of a long name is read again , as 1.4 matched names by prefix </summary>
+        public void Rewind(int newPosition) => position = newPosition;
 
         public InkLexeme Next()
         {
@@ -929,7 +984,7 @@ namespace Arc.UniInk
 
             if (ink.TryGetVariable(name, out var slot))
             {
-                if (!getters.Contains(slot)) getters.Add(slot);
+                getters.Add(slot);   // every occurrence counts , the demo queues one move per letter
 
                 Emit(new InkOp(InkCode.LoadVariable, slot));
 
@@ -939,6 +994,17 @@ namespace Arc.UniInk
             if (TryLocal(name, out slot))
             {
                 Emit(new InkOp(InkCode.LoadVariable, slot, 1));
+
+                return;
+            }
+
+            // a policy may be a run of one letter names : `RR` is two `R` , each one fires its getter
+            if (ink.TryFindPrefix(name, out var prefixSlot, out var prefixLength))
+            {
+                getters.Add(prefixSlot);
+                Emit(new InkOp(InkCode.LoadVariable, prefixSlot));
+                lexer.Rewind(position + prefixLength);
+                hasPeek = false;
 
                 return;
             }
@@ -1486,10 +1552,52 @@ namespace Arc.UniInk
     /*  UniInk                                                                                                        */
     /*================================================================================================================*/
 
+    /// <summary> The handle 1.4 returned from CompileLexerAndFill : it carries a compiled program now </summary>
+    public sealed class InkSyntaxList
+    {
+        internal InkSyntaxList(UniInk owner, InkProgram program)
+        {
+            Owner   = owner;
+            Program = program;
+        }
+
+        internal UniInk    Owner   { get; }
+
+        internal InkProgram Program { get; }
+
+        /// <summary> Nothing to reset : the program is immutable , kept for source compatibility </summary>
+        public static void Recover(InkSyntaxList list) { }
+    }
+
     /// <summary> Helpers that do not need an instance </summary>
     public static class UniInkExtensions
     {
         public static string RemoveComments(string script) => UniInk.RemoveComments(script);
+
+        /// <summary> Null when the expression fails , as 1.4 offered </summary>
+        public static int? EvaluateInt(this UniInk ink, string expression)
+        {
+            try
+            {
+                return ink.EvaluateInt(expression);
+            }
+            catch (InkSyntaxException)
+            {
+                return null;
+            }
+        }
+
+        public static bool? EvaluateBool(this UniInk ink, string expression)
+        {
+            try
+            {
+                return ink.EvaluateBool(expression);
+            }
+            catch (InkSyntaxException)
+            {
+                return null;
+            }
+        }
     }
 
     /// <summary> The evaluator : the same public surface as 1.4 , a compiler and a stack machine inside </summary>
@@ -1523,6 +1631,24 @@ namespace Arc.UniInk
         }
 
         internal bool TryGetVariable(string name, out int slot) => variableSlots.TryGetValue(name, out slot);
+
+        /// <summary> The longest registered name that starts the text : <c>RR</c> reads as two <c>R</c> </summary>
+        internal bool TryFindPrefix(string text, out int slot, out int length)
+        {
+            slot   = -1;
+            length = 0;
+
+            foreach (var pair in variableSlots)
+            {
+                if (pair.Key.Length >= text.Length || pair.Key.Length <= length) continue;
+                if (!text.StartsWith(pair.Key, StringComparison.Ordinal)) continue;
+
+                slot   = pair.Value;
+                length = pair.Key.Length;
+            }
+
+            return length > 0;
+        }
 
         internal bool TryGetFunction(string name, out InkFunction function, out int index)
         {
@@ -1642,6 +1768,43 @@ namespace Arc.UniInk
             if (string.IsNullOrWhiteSpace(expression)) return null;
 
             return InkMachine.Run(this, Compile(expression));
+        }
+
+        /// <summary> Constructor that seeds the variables , as 1.4 offered </summary>
+        public UniInk(IDictionary<string, InkValue> variables = null)
+        {
+            if (variables is null) return;
+
+            foreach (var pair in variables) RegisterVariable(pair.Key, pair.Value);
+        }
+
+        /// <summary> Evaluate a slice of the source , as 1.4 offered </summary>
+        public InkValue Evaluate(string expression, int startIndex, int endIndex) =>
+            Evaluate(expression.Substring(startIndex, endIndex - startIndex + 1));
+
+        public object Evaluate_IfStatement(string expression, int startIndex, int endIndex) =>
+            Evaluate_IfStatement(expression.Substring(startIndex, endIndex - startIndex + 1));
+
+        /// <summary> Compile once , run many : the handle is a compiled program </summary>
+        public InkSyntaxList CompileLexerAndFill(string expression, int startIndex, int endIndex) =>
+            new(this, Compile(expression.Substring(startIndex, endIndex - startIndex + 1)));
+
+        /// <summary> Static like 1.4 : the handle carries the instance that compiled it </summary>
+        public static InkValue ExecuteProcess(InkSyntaxList list) => InkMachine.Run(list.Owner, list.Program);
+
+        public static object ExecuteProcess_IfStatement(InkSyntaxList list) => InkMachine.Run(list.Owner, list.Program);
+
+        /// <summary> Nothing to release : kept for source compatibility </summary>
+        public void ReleaseInkSyntaxList(InkSyntaxList list) { }
+
+        /// <summary> Drop the compiled programs and the pools of this thread </summary>
+        public void ClearCache()
+        {
+            programs.Clear();
+
+            var context = InkEvalContext.Current;
+
+            context.ValuePool.Clear();
         }
 
         /// <summary> Compile once per distinct source , then reuse the instructions </summary>
