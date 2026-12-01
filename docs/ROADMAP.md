@@ -10,14 +10,13 @@
 | 库测试 | 249 / 249 | **249 / 249**（Release + Debug） |
 | 示例测试 | 27 / 27 | **27 / 27** |
 | 解决方案构建 | 0 警告 | **0 警告** |
-| 代码 | 2 685 + 414 = **3 099 行 / 2 文件** | **1 978 行 / 1 文件**（−36%） |
-| `TEST_Arithmetic__UniInk` | 93.1 µs | **2.25 µs（41.4×）** |
-| `TEST_Arithmetic__UniInk_Compiled` | 86.4 µs | **2.06 µs（42.0×）** |
-| `TEST_IfStatement__UniInk` | 98.3 µs | **0.47 µs（211×）** |
+| 代码 | 2 685 + 414 = **3 099 行 / 2 文件** | **2 067 + 146 = 2 213 行 / 2 文件**（−29%） |
+| `TEST_Arithmetic__UniInk_2_0` | 99.1 µs | **2.31 µs（42.9×）** |
+| `TEST_IfStatement__UniInk_2_0` | 103.7 µs | **0.46 µs（226×）** |
 | 分配 | 0 B | **0 B** |
 
 数字来自 `Arc.UniInk.Benchmark` , 两个引擎在**同一进程、同一份基准**里跑 ——
-1.4 的引擎整体搬到了 `Arc.UniInk.Benchmark/Legacy/` , 命名空间 `Arc.UniInk.Legacy` , 只用于对照 , 不进包 。
+1.4 的引擎整体搬到了 `Arc.UniInk.Benchmark/References/UniInk.Legacy/` , 命名空间 `Arc.UniInk.Legacy` , 只用于对照 , 不进包 。
 
 ## 架构
 
@@ -52,11 +51,10 @@ source ──lexer(就地读,不建表)──▶ Pratt parser ──▶ InkOp[] 
 ## 保留的（有意为之）
 
 - **公开 API** : `Evaluate` / `Evaluate_IfStatement` / `EvaluateInt` / `EvaluateBool` /
-  `CompileLexerAndFill` + `ExecuteProcess` + `Recover` / `RegisterVariable` / `RegisterFunction` /
-  `InkValue.SetGetter` / `SetSetter` / `GetResult_*` / 隐式转换 —— 249 个测试一行不改就是证据
+  `RegisterVariable` / `RegisterFunction` / `InkValue.SetGetter` / `SetSetter` / `GetResult_*` —— 249 个测试一行不改就是证据
 - **池 + `Release` 契约** : 本来打算换成结构体 , 但那会破坏 1.4 的取用方式 ; 这一版先保住兼容 ,
   0 分配照旧（基准实测 0 B）
-- **单文件** : 2.0 只有 `Arc.UniInk/UniInk.cs`
+- **两文件** : `UniInk.cs`（引擎 , 必需）+ `UniInk.Extensions.cs`（`RemoveComments` 、类型化读值 , 可选）
 - **代码风格** : 4 空格 、`var` 、对齐声明 、`/*====*/` 分区横幅 、` , ` 间距 、逐成员 XML 注释 —— 与 1.4 一致
 
 ## 值表示：为什么要 struct
@@ -80,9 +78,10 @@ source ──lexer(就地读,不建表)──▶ Pratt parser ──▶ InkOp[] 
 
 | 项 | 说明 |
 |---|---|
-| Unity 包里还是 1.4 引擎 | 需要决定 : 把新文件复制进 UPM（现在就做得到） , 还是等一次 Unity 侧验证 |
+| Unity 包 | 已随脚本同步（`Runtime/UniInk.cs` + `Runtime/UniInk.Extensions.cs`） |
 | `InkValue` 仍是池化类 | 兼容优先 ; 结构体化是 3.0 的题目 , 会破坏 `Release` 契约 |
-| `InkOperator` / `InkSyntaxList` 内部成员 | 公开 API 里少了 , 仓库无引用 , 第三方若曾用过需要迁移说明 |
+| 1.4 的门面 API 已删 | `InkSyntaxList` 家族 、`InkValue` 的运算符重载与隐式转换 、`Clone` / `CopyInto` 、
+  `UniInk(IDictionary)` 、切片重载 、`UniInkExtensions` —— 2.0 里它们没有职责 , 第三方迁移需改调用点 |
 
 ## 参考
 

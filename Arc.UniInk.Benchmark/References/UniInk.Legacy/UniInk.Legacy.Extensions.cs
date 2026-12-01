@@ -8,9 +8,9 @@
     /* Desc     :  Provide commonly used string-related processing tools                                              */
     /* ============================================================================================================== */
 
-    using System.Text.RegularExpressions;
     using System;
     using System.Collections.Generic;
+    using System.Text.RegularExpressions;
 
 
     /// <summary> Provide commonly tools in <see cref="UniInk"/> </summary>

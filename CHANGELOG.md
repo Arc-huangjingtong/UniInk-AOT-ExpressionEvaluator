@@ -18,28 +18,37 @@ a compiler and a stack machine instead of a token table with an operator scan.
 - `UniInk.cs` reads the source once , emits instructions and evaluates them in a switch loop. Variables and
   functions become slot numbers at compile time , constants are folded as they appear , and a program is cached by
   its source , so a rule evaluated every frame is compiled once
-- `UniInk.Extensions.cs` is gone : `if` / `else` compiles to jumps , and `Evaluate_IfStatement` , `EvaluateInt` ,
-  `EvaluateBool` and `RemoveComments` live in `UniInk.cs`
-- one file , 1 978 lines against 3 099 in the two files of 1.4 , comments included ( −36 % )
+- `if` / `else` is compiled to jumps in the core file , so `Evaluate_IfStatement` no longer needs a companion file
+- `UniInk.Extensions.cs` is optional again and keeps the tools a project does not always need : `RemoveComments`
+  and the typed `EvaluateInt` / `EvaluateBool` , which return `null` when the type does not match , as 1.4 did
+- 2 213 lines across two files against 3 099 in 1.4 , comments included ( −29 % ) ; the core is 2 067
 
 ### Performance
 
 Same machine , same `Arc.UniInk.Benchmark` , both engines in one process ( the 1.4 engine now lives in
-`Arc.UniInk.Benchmark/Legacy/` as the A/B reference ) :
+`Arc.UniInk.Benchmark/References/UniInk.Legacy/` as the A/B reference ) :
 
 | Row | 1.4 | 2.0 | |
 |---|---|---|---|
-| `TEST_Arithmetic__UniInk` | 93.142 us | 2.252 us | 41.4x |
-| `TEST_Arithmetic__UniInk_Compiled` | 86.430 us | 2.058 us | 42.0x |
-| `TEST_IfStatement__UniInk` | 98.288 us | 0.465 us | 211x |
+| `TEST_Arithmetic__UniInk_2_0` | 99.065 us | 2.311 us | 42.9x |
+| `TEST_IfStatement__UniInk_2_0` | 103.733 us | 0.458 us | 226x |
 | allocated | 0 B | 0 B | |
 
 ### Removed
 
+These existed for 1.4 and had no job left in 2.0 :
+
 - `InkOperator` : the public operator table was the engine's own data structure , nothing in the repository used it
-- the token list internals of `InkSyntaxList` and `InkEvalContext` ; `InkSyntaxList` is now an opaque handle that
-  `CompileLexerAndFill` returns and `ExecuteProcess` runs , so `Recover` and `ReleaseInkSyntaxList` exist and do
-  nothing
+- `InkSyntaxList` and its family : `CompileLexerAndFill` , `ExecuteProcess` , `ExecuteProcess_IfStatement` ,
+  `ReleaseInkSyntaxList` , `Recover` . A source is compiled on first use and cached , so there is no handle to keep
+- the operator overloads of `InkValue` ( `+ - * / % < > <= >= == != !` ) and the implicit conversions to
+  `int` / `float` / `double` / `bool` / `char` / `string` : `GetResult_*` is the way to read a value , and the
+  operators allocated a pooled cell per call
+- `InkValue.Clone` , `InkValue.CopyInto` , the `Equals` / `GetHashCode` overrides ( identity is the default of a
+  class ) , the write only `DontRelease` and `IsIsSetter` flags and the never incremented `GetTime` counter
+- the `UniInk( IDictionary<string , InkValue> )` constructor and the `Evaluate( source , start , end )` slice
+  overloads
+- `UniInk.RemoveComments` moved back to `UniInkExtensions` , where 1.4 had it
 
 ### Fixed
 

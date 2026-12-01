@@ -13,6 +13,7 @@
         <Product>Arc.UniInk.Benchmark</Product>
         <Copyright>Copyright © 2024</Copyright>
         <Guid>1BA70864-1706-44D0-9D58-669FD5703A14</Guid>
+        <ImplicitUsings>disable</ImplicitUsings>
     </PropertyGroup>
 
     <ItemGroup>

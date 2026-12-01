@@ -47,7 +47,7 @@ Pick **either** this or the UPM package — importing both would compile the sam
 
 ### Option C : Download [UniInk.cs](https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/blob/main/Arc.UniInk/UniInk.cs) is Enough !
 
-> Since 2.0 the whole evaluator is that one file : `if / else` is compiled to jumps , so there is no extension file to add.
+> Optional : also grab [UniInk.Extensions.cs](https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/blob/main/Arc.UniInk/UniInk.Extensions.cs) if you want `RemoveComments` or the typed `EvaluateInt` / `EvaluateBool` helpers . The evaluator does not need it : `if / else` is compiled to jumps inside `UniInk.cs` .
 
 Both files live in the `Arc.UniInk` namespace, so remember to add `using Arc.UniInk;`.
 
@@ -61,7 +61,7 @@ Both files live in the `Arc.UniInk` namespace, so remember to add `using Arc.Uni
 - [x] Thread-safe evaluation ( per-thread context , no shared runtime state )
 - [x] NuGet package ( `Arc.UniInk` ) , `netstandard2.0` + `netstandard2.1`
 - [x] C# style numeric promotion , one `InkSyntaxException` with the failing position
-- [x] `if / else` statement support ( compiled to jumps inside the same file )
+- [x] `if / else` statement support ( compiled to jumps , no extension file needed )
 - [x] Zero boxing and zero allocation on the common path
 
 **Next**
@@ -79,26 +79,26 @@ Both files live in the `Arc.UniInk` namespace, so remember to add `using Arc.Uni
 
 # ✨Features
 
-- ### [UniInk.cs](Arc.UniInk/UniInk.cs) is a single file, you can download/copy the file and put it in your project.
+- ### [UniInk.cs](Arc.UniInk/UniInk.cs) is a single file, you can download/copy the file and put it in your project. Everything the engine needs is there.
+- ### [UniInk.Extensions.cs](Arc.UniInk/UniInk.Extensions.cs) is optional : `RemoveComments` and the typed helpers.
 - ### You can easy to extend the operator and function and more,because the code is clear and simple( about 2000 lines )
 - ### The performance is very good, the GC is 0 and the boxing is 0.
 
 | Method                               | Mean        | Error      | StdDev     | Ratio  | Gen0     | Gen1    | Allocated | Alloc Ratio |
 |------------------------------------- |------------:|-----------:|-----------:|-------:|---------:|--------:|----------:|------------:|
-| TEST_Arithmetic__UniInk_2_0          |    2.252 us | 0.0038 us  | 0.0035 us  |   1.00 |        - |       - |         - |          NA |
-| TEST_Arithmetic__UniInk_2_0_Compiled |    2.058 us | 0.0169 us  | 0.0158 us  |   0.91 |        - |       - |         - |          NA |
-| TEST_Arithmetic__UniInk_1_4          |   93.142 us | 0.2959 us  | 0.2471 us  |  41.35 |        - |       - |         - |          NA |
-| TEST_Arithmetic__UniInk_1_4_Compiled |   86.430 us | 0.0859 us  | 0.0804 us  |  38.38 |        - |       - |         - |          NA |
-| TEST_Arithmetic__ExpressionEvaluator |  657.380 us | 9.6095 us  | 8.9887 us  | 291.95 | 259.7656 |  3.9063 | 2175124 B |          NA |
-| TEST_Arithmetic__Sprache             |  714.848 us | 9.1871 us  | 7.6716 us  | 317.38 | 529.2969 | 94.7266 | 4423528 B |          NA |
-| TEST_Arithmetic__ParsecSharp         |  258.488 us | 4.9414 us  | 5.0745 us  | 115.02 | 201.6602 |  0.9766 | 1686898 B |          NA |
-| TEST_IfStatement__UniInk             |    0.465 us | 0.0071 us  | 0.0059 us  |   0.21 |        - |       - |         - |          NA |
-| TEST_IfStatement__UniInk_1_4         |   98.288 us | 0.2717 us  | 0.2408 us  |  43.65 |        - |       - |         - |          NA |
+| TEST_Arithmetic__UniInk_2_0          |    2.311 us | 0.0365 us  | 0.0324 us  |   1.00 |        - |       - |         - |          NA |
+| TEST_Arithmetic__UniInk_1_4          |   99.065 us | 0.1591 us  | 0.1410 us  |  42.87 |        - |       - |         - |          NA |
+| TEST_Arithmetic__UniInk_1_4_Compiled |   91.364 us | 0.2310 us  | 0.1929 us  |  39.47 |        - |       - |         - |          NA |
+| TEST_Arithmetic__ExpressionEvaluator |  661.503 us | 9.9547 us  | 8.3127 us  | 285.75 | 259.7656 |  3.9063 | 2175124 B |          NA |
+| TEST_Arithmetic__Sprache             |  714.619 us | 9.0067 us  | 7.9842 us  | 309.29 | 527.3438 | 93.7500 | 4423521 B |          NA |
+| TEST_Arithmetic__ParsecSharp         |  254.350 us | 1.0968 us  | 1.0259 us  | 110.07 | 201.6602 |  0.9766 | 1686898 B |          NA |
+| TEST_IfStatement__UniInk_2_0         |    0.458 us | 0.0046 us  | 0.0043 us  |   0.20 |        - |       - |         - |          NA |
+| TEST_IfStatement__UniInk_1_4         |  103.733 us | 0.2058 us  | 0.1718 us  |  44.81 |        - |       - |         - |          NA |
 
 `TEST_Arithmetic__*_1_4` rows are the previous engine , kept as a copy under
-[Arc.UniInk.Benchmark/Legacy](Arc.UniInk.Benchmark/Legacy) so both versions can be measured in one process — they are
+[Arc.UniInk.Benchmark/References](Arc.UniInk.Benchmark/References) so both versions can be measured in one process — they are
 the fair A/B. The `IfStatement` rows run the same four arithmetic expressions, each wrapped in its own `if`, and the
-new engine is 211x faster on them because the script is compiled once and cached instead of re-lexed per evaluation.
+new engine is 226x faster on them because the script is compiled once and cached instead of re-lexed per evaluation.
 
 summary : UniInk is fast , and UniInk support more features. would you like to try it?
 
@@ -385,7 +385,8 @@ var script= @" if ( 1 > 2 )
                  return 666      
                }                 ";
 
-// Evaluate_IfStatement / EvaluateInt / EvaluateBool live in UniInk.cs since 2.0
+// you should also copy the UniInk.Extensions.cs (Arc.UniInk/UniInk.Extensions.cs) to your project
+// it provides EvaluateInt / EvaluateBool and RemoveComments , and may enlighten you to write the custom extension
 var res = ink.Evaluate_IfStatement(script) as InkValue;
 Console.WriteLine(res.ValueInt); // 456
 

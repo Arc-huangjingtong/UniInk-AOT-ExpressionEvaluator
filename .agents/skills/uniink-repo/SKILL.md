@@ -1,6 +1,6 @@
 ---
 name: uniink-repo
-description: Develop the UniInk repository itself — build , test , benchmark , update the Unity package , release. Use when a task changes Arc.UniInk/UniInk.cs , the legacy engine under Arc.UniInk.Benchmark/Legacy/ , the tests , the benchmarks , the UPM package under Unity/ , the skills , the CI workflows or the release process.
+description: Develop the UniInk repository itself — build , test , benchmark , update the Unity package , release. Use when a task changes Arc.UniInk/UniInk.cs , the legacy engine under Arc.UniInk.Benchmark/References/UniInk.Legacy/ , the tests , the benchmarks , the UPM package under Unity/ , the skills , the CI workflows or the release process.
 license: MIT
 compatibility: Needs the .NET 10 SDK ( the benchmark targets net10.0 ) , bash , python3 and npm on the PATH. No network for the build itself , NuGet access for restore.
 metadata:
@@ -74,7 +74,7 @@ assertions are `#if DEBUG`.
 
 1. Write the failing test first ( `Arc.UniInk.Tests/UniInk_NUnitTest.cs` , numbered region ) .
 2. Implement in `Arc.UniInk/UniInk.cs` — it is the only library file . Keep the same behaviour in
-   `Arc.UniInk.Benchmark/Legacy/` only if the change is a bug every engine needs ; a new feature does not belong
+   `Arc.UniInk.Benchmark/References/UniInk.Legacy/` only if the change is a bug every engine needs ; a new feature does not belong
    there , the legacy copy is frozen as the A/B reference .
 3. `dotnet test` Release + Debug .
 4. `bash Tools/sync-unity-package.sh` and commit both copies together .
