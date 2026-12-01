@@ -11,6 +11,10 @@ a compiler and a stack machine instead of a token table with an operator scan.
 
 ### Changed
 
+- the value stack holds a **struct** (`InkSlot`) instead of pooled cells : arithmetic never touches the pool , an
+  `InkValue` is only built where the API needs one (a registered variable , a host function , the result)
+- the compiler knows the stack depth , so the machine no longer tracks it , and `int op int` has a fast path that
+  skips the operator helper
 - `UniInk.cs` reads the source once , emits instructions and evaluates them in a switch loop. Variables and
   functions become slot numbers at compile time , constants are folded as they appear , and a program is cached by
   its source , so a rule evaluated every frame is compiled once
@@ -25,9 +29,9 @@ Same machine , same `Arc.UniInk.Benchmark` , both engines in one process ( the 1
 
 | Row | 1.4 | 2.0 | |
 |---|---|---|---|
-| `TEST_Arithmetic__UniInk` | 100.568 us | 5.527 us | 18.2x |
-| `TEST_Arithmetic__UniInk_Compiled` | 93.288 us | 5.379 us | 17.3x |
-| `TEST_IfStatement__UniInk` | 105.847 us | 0.871 us | 121x |
+| `TEST_Arithmetic__UniInk` | 93.142 us | 2.252 us | 41.4x |
+| `TEST_Arithmetic__UniInk_Compiled` | 86.430 us | 2.058 us | 42.0x |
+| `TEST_IfStatement__UniInk` | 98.288 us | 0.465 us | 211x |
 | allocated | 0 B | 0 B | |
 
 ### Removed

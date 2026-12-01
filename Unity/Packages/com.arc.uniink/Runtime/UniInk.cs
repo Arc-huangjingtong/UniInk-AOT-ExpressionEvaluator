@@ -351,40 +351,51 @@ namespace Arc.UniInk
         public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
 
         /// <summary> Addition operator overload for InkValue </summary>
-        public static InkValue operator +(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Add, left, right);
+        public static InkValue operator +(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.Add, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Subtraction operator overload for InkValue </summary>
-        public static InkValue operator -(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Subtract, left, right);
+        public static InkValue operator -(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.Subtract, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Multiplication operator overload for InkValue </summary>
-        public static InkValue operator *(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Multiply, left, right);
+        public static InkValue operator *(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.Multiply, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Division operator overload for InkValue </summary>
-        public static InkValue operator /(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Divide, left, right);
+        public static InkValue operator /(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.Divide, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Modulo operator overload for InkValue </summary>
-        public static InkValue operator %(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Modulo, left, right);
+        public static InkValue operator %(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.Modulo, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Less than operator overload for InkValue </summary>
-        public static InkValue operator <(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Less, left, right);
+        public static InkValue operator <(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.Less, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Greater than operator overload for InkValue </summary>
-        public static InkValue operator >(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Greater, left, right);
+        public static InkValue operator >(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.Greater, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Less than or equal operator overload for InkValue </summary>
-        public static InkValue operator <=(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.LessEq, left, right);
+        public static InkValue operator <=(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.LessEq, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Greater than or equal operator overload for InkValue </summary>
-        public static InkValue operator >=(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.GreaterEq, left, right);
+        public static InkValue operator >=(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.GreaterEq, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Equality operator overload for InkValue , null safe </summary>
-        public static InkValue operator ==(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.Equal, left, right);
+        public static InkValue operator ==(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.Equal, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Inequality operator overload for InkValue </summary>
-        public static InkValue operator !=(InkValue left, InkValue right) => InkOperatorMath.Binary(InkBinary.NotEqual, left, right);
+        public static InkValue operator !=(InkValue left, InkValue right) =>
+            InkOperatorMath.Binary(InkBinary.NotEqual, InkSlot.From(left), InkSlot.From(right)).ToValue();
 
         /// <summary> Logical NOT operator overload for InkValue </summary>
-        public static InkValue operator !(InkValue value) => InkOperatorMath.Not(value);
+        public static InkValue operator !(InkValue value) => InkOperatorMath.Not(InkSlot.From(value)).ToValue();
     }
 
     /*================================================================================================================*/
@@ -538,24 +549,31 @@ namespace Arc.UniInk
         }
     }
 
-    /// <summary> A compiled script : instructions , the cells of the registered variables and the constants </summary>
+    /// <summary> A compiled script : instructions , the constants and how many local slots the frame needs </summary>
     internal sealed class InkProgram
     {
-        public readonly InkOp[]    Code;
-        public readonly InkValue[] Variables;
-        public readonly string[]   VariableNames;
-        public readonly object[]   Constants;
-        public readonly string     Source;
-        public readonly int[]      GetterSlots;
+        public readonly InkOp[]  Code;
+        public readonly string[] VariableNames;
+        public readonly object[] Constants;
+        public readonly string   Source;
+        public readonly int[]    GetterSlots;
 
-        public InkProgram(InkOp[] code, InkValue[] variables, string[] variableNames, object[] constants, string source, int[] getterSlots)
+        /// <summary> How many slots the frame needs , the locals of the script </summary>
+        public readonly int LocalCount;
+
+        /// <summary> How deep the value stack can get </summary>
+        public readonly int MaxDepth;
+
+        public InkProgram(InkOp[] code, int localCount, string[] variableNames, object[] constants, string source,
+                          int[] getterSlots, int maxDepth)
         {
             Code          = code;
-            Variables     = variables;
+            LocalCount    = localCount;
             VariableNames = variableNames;
             Constants     = constants;
             Source        = source;
             GetterSlots   = getterSlots;
+            MaxDepth      = maxDepth;
         }
     }
 
@@ -813,7 +831,7 @@ namespace Arc.UniInk
         private readonly UniInk ink;
         private readonly string source;
         private List<InkOp>    code      = new(64);
-        private List<InkValue> variables = new(8);
+        private int            depth;
         private List<string>   names     = new(8);
         private readonly List<object>   constants = new(4);
         private List<int>               getters   = new(2);
@@ -839,7 +857,7 @@ namespace Arc.UniInk
 
             Emit(new InkOp(InkCode.Return));
 
-            return new InkProgram(code.ToArray(), variables.ToArray(), names.ToArray(), constants.ToArray(), source, getters.ToArray());
+            return new InkProgram(code.ToArray(), names.Count, names.ToArray(), constants.ToArray(), source, getters.ToArray(), MaxDepth);
         }
 
         private void ParseStatements()
@@ -1177,27 +1195,30 @@ namespace Arc.UniInk
             Consume();
 
             var savedCode      = code;
-            var savedVariables = variables;
             var savedNames     = names;
             var savedGetters   = getters;
             var savedLeft      = leftValue;
+            var savedDepth     = depth;
+            var savedMaxDepth  = MaxDepth;
 
             code      = new List<InkOp>(16);
-            variables = new List<InkValue>(1) { InkValue.Get() };
             names     = new List<string>(1) { (string)name.Value };
             getters   = new List<int>(2);
             leftValue = false;
+            depth     = 0;
+            MaxDepth  = 0;
 
             ParseExpression(0);
             Emit(new InkOp(InkCode.Return));
 
-            var body = new InkProgram(code.ToArray(), variables.ToArray(), names.ToArray(), constants.ToArray(), source, getters.ToArray());
+            var body = new InkProgram(code.ToArray(), names.Count, names.ToArray(), constants.ToArray(), source, getters.ToArray(), MaxDepth);
 
             code      = savedCode;
-            variables = savedVariables;
             names     = savedNames;
             getters   = savedGetters;
             leftValue = savedLeft;
+            depth     = savedDepth;
+            MaxDepth  = Math.Max(savedMaxDepth, body.MaxDepth);
 
             Emit(new InkOp(InkCode.PushLambda, constant: body));
         }
@@ -1212,7 +1233,6 @@ namespace Arc.UniInk
         private int DeclareLocal(string name)
         {
             names.Add(name);
-            variables.Add(InkValue.Get());
 
             return names.Count - 1;
         }
@@ -1239,7 +1259,26 @@ namespace Arc.UniInk
             return constants.Count - 1;
         }
 
-        private void Emit(in InkOp op) => code.Add(op);
+        /// <summary> The deepest the value stack can get , the machine uses it to clear its slots afterwards </summary>
+        public int MaxDepth { get; private set; }
+
+        /// <summary> Write an instruction and follow the stack depth , which is linear even across the jumps </summary>
+        private void Emit(in InkOp op)
+        {
+            code.Add(op);
+
+            depth += op.Code switch
+            {
+                InkCode.PushInt or InkCode.PushFloat or InkCode.PushDouble or InkCode.PushBool or
+                InkCode.PushChar or InkCode.PushConst or InkCode.PushNull or InkCode.PushLambda or
+                InkCode.LoadVariable => 1
+              , InkCode.StoreVariable or InkCode.Drop or InkCode.JumpIfFalse => -1
+              , InkCode.Binary                                                => -1
+              , _                                                             => 0
+            };
+
+            if (depth > MaxDepth) MaxDepth = depth;
+        }
 
         private InkLexeme Peek()
         {
@@ -1263,55 +1302,171 @@ namespace Arc.UniInk
     }
 
     /*================================================================================================================*/
+    /*  Slot                                                                                                          */
+    /*================================================================================================================*/
+
+    /// <summary>
+    /// One value on the machine stack . It is a struct : pushing , reading and the arithmetic never touch the pool ,
+    /// the pooled <see cref="InkValue"/> is only built at the boundary of an evaluation .
+    /// </summary>
+    internal struct InkSlot
+    {
+        /// <summary> What the slot holds , the same tags as <see cref="InkValue.ValueType"/> </summary>
+        public TypeCode Kind;
+
+        /// <summary> int , char , bool , or the bits of a float / double </summary>
+        public long Bits;
+
+        /// <summary> string or object , the kinds that do not fit in <see cref="Bits"/> </summary>
+        public object Ref;
+
+        public static readonly InkSlot Empty = default;
+
+        public static InkSlot Int(int value) => new() { Kind = TypeCode.Int32, Bits = value };
+
+        public static InkSlot Single(float value) => new() { Kind = TypeCode.Single, Bits = BitConverter.DoubleToInt64Bits(value) };
+
+        public static InkSlot Double(double value) => new() { Kind = TypeCode.Double, Bits = BitConverter.DoubleToInt64Bits(value) };
+
+        public static InkSlot Bool(bool value) => new() { Kind = TypeCode.Boolean, Bits = value ? 1 : 0 };
+
+        public static InkSlot Char(char value) => new() { Kind = TypeCode.Char, Bits = value };
+
+        public static InkSlot Text(string value) => new() { Kind = TypeCode.String, Ref = value };
+
+        public static InkSlot Obj(object value) => new() { Kind = TypeCode.Object, Ref = value };
+
+        /// <summary> The float the slot holds , exact because a single survives the double round trip </summary>
+        public float SingleValue => (float)BitConverter.Int64BitsToDouble(Bits);
+
+        /// <summary> The slot as a number , the numeric kinds only </summary>
+        public double Number => Kind switch
+        {
+            TypeCode.Int32  => (int)Bits
+          , TypeCode.Char   => (char)Bits
+          , TypeCode.Single => BitConverter.Int64BitsToDouble(Bits)
+          , TypeCode.Double => BitConverter.Int64BitsToDouble(Bits)
+          , _               => throw new InkSyntaxException($"operator is not defined for [{Kind}]")
+        };
+
+        /// <summary> Read a cell without taking a pooled copy </summary>
+        public static InkSlot From(InkValue value)
+        {
+            if (value is null) return Empty;
+
+            return new InkSlot
+            {
+                Kind = value.ValueType
+              , Bits = value.ValueType switch
+                {
+                    TypeCode.Int32   => value.ValueInt
+                  , TypeCode.Char    => value.ValueChar
+                  , TypeCode.Boolean => value.ValueBool ? 1 : 0
+                  , TypeCode.Single  => BitConverter.DoubleToInt64Bits(value.ValueFloat)
+                  , TypeCode.Double  => BitConverter.DoubleToInt64Bits(value.ValueDouble)
+                  , _                => 0
+                }
+              , Ref = value.ValueType is TypeCode.String ? value.ValueString : value.ValueObject
+            };
+        }
+
+        /// <summary> The argument of a lambda , bound to its first slot </summary>
+        public static InkSlot From(object argument) => argument switch
+        {
+            InkValue value => From(value)
+          , int number     => Int(number)
+          , bool flag      => Bool(flag)
+          , double real    => Double(real)
+          , float single   => Single(single)
+          , char letter    => Char(letter)
+          , string text    => Text(text)
+          , null           => Empty
+          , _              => Obj(argument)
+        };
+
+        /// <summary> Build the pooled value the caller receives </summary>
+        public InkValue ToValue()
+        {
+            if (Kind is TypeCode.Empty) return null;
+
+            var value = InkValue.Get();
+
+            Store(value);
+
+            return value;
+        }
+
+        /// <summary> Copy the slot into a cell , so a registered variable keeps its identity </summary>
+        public void Store(InkValue target)
+        {
+            target.ValueType   = Kind;
+            target.ValueInt    = Kind is TypeCode.Int32 ? (int)Bits : 0;
+            target.ValueChar   = Kind is TypeCode.Char ? (char)Bits : '\0';
+            target.ValueBool   = Kind is TypeCode.Boolean && Bits != 0;
+            target.ValueFloat  = Kind is TypeCode.Single ? SingleValue : 0;
+            target.ValueDouble = Kind is TypeCode.Double ? BitConverter.Int64BitsToDouble(Bits) : 0;
+            target.ValueString = Kind is TypeCode.String ? Ref as string : null;
+            target.ValueObject = Kind is TypeCode.String ? null : Ref;
+        }
+    }
+
+    /*================================================================================================================*/
     /*  Machine                                                                                                       */
     /*================================================================================================================*/
 
-    /// <summary> Runs the instructions : a value stack of cells and a switch loop </summary>
-    /// <summary> Runs the instructions : a value stack of cells and a switch loop </summary>
+    /// <summary> Runs the instructions : a stack of slots and a switch loop </summary>
     internal static class InkMachine
     {
         [ThreadStatic]
-        private static InkValue[][] stacks;
+        private static InkSlot[][] stacks;
+
+        [ThreadStatic]
+        private static InkValue[][] arguments;
 
         [ThreadStatic]
         private static int depth;
 
         /// <summary> A predicate the host can call per item : the body reruns against the bound parameter </summary>
-        private static Predicate<object> CreateLambda(UniInk ink, InkProgram body) =>
-            argument => InkOperatorMath.IsTruthy(Run(ink, body, argument));
+        private static Predicate<object> CreateLambda(UniInk ink, InkProgram body) => argument =>
+        {
+            var value  = Run(ink, body, argument);
+            var result = InkOperatorMath.IsTruthy(InkSlot.From(value));
+
+            InkValue.Release(value);
+
+            return result;
+        };
 
         public static InkValue Run(UniInk ink, in InkProgram program) => Run(ink, program, null);
 
         /// <summary> Run a program , optionally with the argument of a lambda bound to its first slot </summary>
         public static InkValue Run(UniInk ink, in InkProgram program, object argument)
         {
-            // a program without locals does not allocate : the two arrays below would be empty
-            var cells    = program.Variables.Length == 0 ? Array.Empty<InkValue>() : new InkValue[program.Variables.Length];
-            var assigned = program.Variables.Length == 0 ? Array.Empty<bool>()    : new bool[program.Variables.Length];
+            var cells    = program.LocalCount == 0 ? Array.Empty<InkSlot>() : new InkSlot[program.LocalCount];
+            var assigned = program.LocalCount == 0 ? Array.Empty<bool>()     : new bool[program.LocalCount];
 
-            if (cells.Length > 0) Array.Copy(program.Variables, cells, program.Variables.Length);
-
-            // the program owns its cells : a lambda parameter must not write into them , they are shared by threads
             if (argument is not null && cells.Length > 0)
             {
-                cells[0]    = Bind(argument);
+                cells[0]    = InkSlot.From(argument);
                 assigned[0] = true;
             }
 
             foreach (var slot in program.GetterSlots) ink.FireGetter(slot);
 
             var level  = depth++;
-            var levels = stacks ??= new InkValue[8][];
+            var levels = stacks ??= new InkSlot[8][];
 
             if (level >= levels.Length) Array.Resize(ref levels, level * 2);
 
             stacks = levels;
 
-            var values = levels[level] ??= new InkValue[512];
+            var needed = program.MaxDepth + 1;
 
-            var sp        = 0;
-            var highWater = 0;
-            var result    = (InkValue)null;
+            if (levels[level] is null || levels[level].Length < needed) levels[level] = new InkSlot[needed];
+
+            var values = levels[level];
+
+            var sp = 0;
 
             try
             {
@@ -1324,57 +1479,57 @@ namespace Arc.UniInk
                         switch (op.Code)
                         {
                             case InkCode.PushInt :
-                                values[sp] = InkValue.GetIntValue(op.A);
-                                highWater  = Math.Max(highWater, ++sp);
+                                values[sp] = InkSlot.Int(op.A);
+                                sp++;
                                 ip++;
                                 break;
                             case InkCode.PushFloat :
-                                values[sp] = InkValue.GetFloatValue((float)op.Number);
-                                highWater  = Math.Max(highWater, ++sp);
+                                values[sp] = InkSlot.Single((float)op.Number);
+                                sp++;
                                 ip++;
                                 break;
                             case InkCode.PushDouble :
-                                values[sp] = InkValue.GetDoubleValue(op.Number);
-                                highWater  = Math.Max(highWater, ++sp);
+                                values[sp] = InkSlot.Double(op.Number);
+                                sp++;
                                 ip++;
                                 break;
                             case InkCode.PushBool :
-                                values[sp] = InkValue.GetBoolValue(op.A != 0);
-                                highWater  = Math.Max(highWater, ++sp);
+                                values[sp] = InkSlot.Bool(op.A != 0);
+                                sp++;
                                 ip++;
                                 break;
                             case InkCode.PushChar :
-                                values[sp] = InkValue.GetCharValue((char)op.A);
-                                highWater  = Math.Max(highWater, ++sp);
+                                values[sp] = InkSlot.Char((char)op.A);
+                                sp++;
                                 ip++;
                                 break;
                             case InkCode.PushConst :
                                 values[sp] = program.Constants[op.A] is string text
-                                                 ? InkValue.GetString(text)
-                                                 : InkValue.GetObjectValue(program.Constants[op.A]);
-                                highWater  = Math.Max(highWater, ++sp);
+                                                 ? InkSlot.Text(text)
+                                                 : InkSlot.Obj(program.Constants[op.A]);
+                                sp++;
                                 ip++;
                                 break;
                             case InkCode.PushNull :
-                                values[sp] = null;
-                                highWater  = Math.Max(highWater, ++sp);
+                                values[sp] = InkSlot.Empty;
+                                sp++;
                                 ip++;
                                 break;
                             case InkCode.PushLambda :
-                                values[sp] = InkValue.GetObjectValue(CreateLambda(ink, (InkProgram)op.Constant));
-                                highWater  = Math.Max(highWater, ++sp);
+                                values[sp] = InkSlot.Obj(CreateLambda(ink, (InkProgram)op.Constant));
+                                sp++;
                                 ip++;
                                 break;
                             case InkCode.LoadVariable :
-                                values[sp] = InkValue.Clone(op.B == 1 ? cells[op.A] : ink.VariableAt(op.A));
-                                highWater  = Math.Max(highWater, ++sp);
+                                values[sp] = op.B == 1 ? cells[op.A] : InkSlot.From(ink.VariableAt(op.A));
+                                sp++;
                                 ip++;
                                 break;
                             case InkCode.StoreVariable :
                                 sp--;
 
                                 var stored = values[sp];
-                                values[sp] = null;
+                                values[sp] = InkSlot.Empty;
 
                                 if (op.B == 1)
                                 {
@@ -1385,32 +1540,23 @@ namespace Arc.UniInk
                                 {
                                     var cell = ink.VariableAt(op.A);
 
-                                    InkValue.CopyInto(cell, stored);
-                                    InkValue.Release(stored);
+                                    stored.Store(cell);
                                     ink.NotifySetter(cell);
                                 }
 
                                 ip++;
                                 break;
                             case InkCode.Drop :
-                                if (sp > 0)
-                                {
-                                    InkValue.Release(values[--sp]);
-                                    values[sp] = null;
-                                }
+                                if (sp > 0) values[--sp] = InkSlot.Empty;
 
                                 ip++;
                                 break;
                             case InkCode.Negate :
-                                var negated = InkOperatorMath.Negate(values[sp - 1]);
-                                InkValue.Release(values[sp - 1]);
-                                values[sp - 1] = negated;
+                                values[sp - 1] = InkOperatorMath.Negate(values[sp - 1]);
                                 ip++;
                                 break;
                             case InkCode.Not :
-                                var inverted = InkOperatorMath.Not(values[sp - 1]);
-                                InkValue.Release(values[sp - 1]);
-                                values[sp - 1] = inverted;
+                                values[sp - 1] = InkOperatorMath.Not(values[sp - 1]);
                                 ip++;
                                 break;
                             case InkCode.Binary :
@@ -1419,47 +1565,35 @@ namespace Arc.UniInk
                                 var right = values[sp];
                                 var left  = values[sp - 1];
 
-                                values[sp - 1] = InkOperatorMath.Binary((InkBinary)op.A, left, right);
-                                values[sp]     = null;
+                                // the int path is by far the most common : keep it out of the operator helper
+                                values[sp - 1] = left.Kind is TypeCode.Int32 && right.Kind is TypeCode.Int32
+                                                     ? IntBinary((InkBinary)op.A, (int)left.Bits, (int)right.Bits)
+                                                     : InkOperatorMath.Binary((InkBinary)op.A, left, right);
 
-                                InkValue.Release(left);
-                                InkValue.Release(right);
+                                values[sp] = InkSlot.Empty;
                                 ip++;
                                 break;
                             case InkCode.CallFunction :
                                 sp -= op.B;
 
                                 var callStart = sp;
-                                var callValue = ink.CallFunction(op.A, values, callStart, op.B);
 
-                                for (var i = 0 ; i < op.B ; i++)
-                                {
-                                    if (!ReferenceEquals(values[callStart + i], callValue)) InkValue.Release(values[callStart + i]);
-
-                                    values[callStart + i] = null;
-                                }
-
-                                values[callStart] = callValue;
+                                values[callStart] = Call(ink, op.A, op.B, values, callStart, level);
                                 sp = callStart + 1;
                                 ip++;
                                 break;
                             case InkCode.JumpIfFalse :
                                 sp--;
 
-                                var condition = values[sp];
-                                values[sp]    = null;
-
-                                var truthy = InkOperatorMath.IsTruthy(condition);
-                                InkValue.Release(condition);
+                                var truthy = InkOperatorMath.IsTruthy(values[sp]);
+                                values[sp] = InkSlot.Empty;
                                 ip = truthy ? ip + 1 : op.A;
                                 break;
                             case InkCode.Jump :
                                 ip = op.A;
                                 break;
                             default :   // Return
-                                result = sp > 0 ? values[sp - 1] : null;
-
-                                return result;
+                                return (sp > 0 ? values[sp - 1] : InkSlot.Empty).ToValue();
                         }
                     }
                     catch (InkSyntaxException exception) when (exception.Position < 0)
@@ -1470,36 +1604,63 @@ namespace Arc.UniInk
             }
             finally
             {
-                for (var i = 0 ; i < highWater ; i++)
-                {
-                    if (!ReferenceEquals(values[i], result))
-                    {
-                        InkValue.Release(values[i]);
-                        values[i] = null;
-                    }
-                }
-
-                for (var i = 0 ; i < assigned.Length ; i++)
-                {
-                    if (assigned[i] && !ReferenceEquals(cells[i], result)) InkValue.Release(cells[i]);
-                }
+                for (var i = 0 ; i < program.MaxDepth ; i++) values[i] = InkSlot.Empty;
 
                 depth--;
             }
         }
 
-        /// <summary> A fresh cell holding the argument : the program cells stay read only </summary>
-        private static InkValue Bind(object argument) => argument switch
+        /// <summary> int op int , the shape the arithmetic benchmarks take </summary>
+        private static InkSlot IntBinary(InkBinary op, int a, int b) => op switch
         {
-            InkValue value => InkValue.Clone(value)
-          , int number     => InkValue.GetIntValue(number)
-          , bool flag      => InkValue.GetBoolValue(flag)
-          , double real    => InkValue.GetDoubleValue(real)
-          , float single   => InkValue.GetFloatValue(single)
-          , char letter    => InkValue.GetCharValue(letter)
-          , string text    => InkValue.GetString(text)
-          , _              => InkValue.GetObjectValue(argument)
+            InkBinary.Add       => InkSlot.Int(a + b)
+          , InkBinary.Subtract  => InkSlot.Int(a - b)
+          , InkBinary.Multiply  => InkSlot.Int(a * b)
+          , InkBinary.Divide    => b == 0 ? throw new InkSyntaxException("division by zero") : InkSlot.Int(a / b)
+          , InkBinary.Modulo    => b == 0 ? throw new InkSyntaxException("division by zero") : InkSlot.Int(a % b)
+          , InkBinary.Less      => InkSlot.Bool(a < b)
+          , InkBinary.LessEq    => InkSlot.Bool(a <= b)
+          , InkBinary.Greater   => InkSlot.Bool(a > b)
+          , InkBinary.GreaterEq => InkSlot.Bool(a >= b)
+          , InkBinary.Equal     => InkSlot.Bool(a == b)
+          , InkBinary.NotEqual  => InkSlot.Bool(a != b)
+          , _                   => throw new InkSyntaxException("the operator does not apply to int")
         };
+
+        /// <summary> Hand the arguments to the host as pooled cells , then take the result back as a slot </summary>
+        /// <remarks> The pooled argument a function answers with is released exactly once , like 1.4 did </remarks>
+        private static InkSlot Call(UniInk ink, int index, int count, InkSlot[] values, int start, int level)
+        {
+            var buffers = arguments ??= new InkValue[8][];
+
+            if (level >= buffers.Length) Array.Resize(ref buffers, level * 2);
+
+            arguments = buffers;
+
+            var buffer = buffers[level] ??= new InkValue[8];
+
+            if (count > buffer.Length)
+            {
+                buffer         = new InkValue[count];
+                buffers[level] = buffer;
+            }
+
+            for (var i = 0 ; i < count ; i++) buffer[i] = values[start + i].ToValue();
+
+            var raw    = ink.CallFunction(index, buffer, count) as InkValue;
+            var result = InkSlot.From(raw);
+
+            for (var i = 0 ; i < count ; i++)
+            {
+                if (!ReferenceEquals(buffer[i], raw)) InkValue.Release(buffer[i]);
+
+                buffer[i] = null;
+            }
+
+            if (raw is not null) InkValue.Release(raw);
+
+            return result;
+        }
     }
 
     /*================================================================================================================*/
@@ -1507,64 +1668,69 @@ namespace Arc.UniInk
     /// <summary> The arithmetic and the comparisons , with the implicit numeric promotion of the language </summary>
     internal static class InkOperatorMath
     {
-        public static bool IsTruthy(InkValue value) => value is not null && value.ValueType switch
+        public static bool IsTruthy(in InkSlot value) => value.Kind switch
         {
-            TypeCode.Boolean => value.ValueBool
-          , TypeCode.Int32   => value.ValueInt != 0
-          , TypeCode.Single  => value.ValueFloat != 0
-          , TypeCode.Double  => value.ValueDouble != 0
-          , _                => true
+            TypeCode.Empty   => false
+          , TypeCode.Boolean => value.Bits != 0
+          , TypeCode.Int32    => value.Bits != 0
+          , TypeCode.Char     => value.Bits != 0
+          , TypeCode.Single   => value.SingleValue != 0
+          , TypeCode.Double   => BitConverter.Int64BitsToDouble(value.Bits) != 0
+          , _                 => true
         };
 
-        public static InkValue Not(InkValue value) => InkValue.GetBoolValue(!IsTruthy(value));
+        public static InkSlot Not(in InkSlot value) => InkSlot.Bool(!IsTruthy(value));
 
-        public static InkValue Negate(InkValue value) => value.ValueType switch
+        public static InkSlot Negate(in InkSlot value) => value.Kind switch
         {
-            TypeCode.Int32  => InkValue.GetIntValue(-value.ValueInt)
-          , TypeCode.Single => InkValue.GetFloatValue(-value.ValueFloat)
-          , TypeCode.Double => InkValue.GetDoubleValue(-value.ValueDouble)
-          , _               => throw new InkSyntaxException($"operator [-] is not defined for [{value.ValueType}]")
+            TypeCode.Int32   => InkSlot.Int(-(int)value.Bits)
+          , TypeCode.Single  => InkSlot.Single(-value.SingleValue)
+          , TypeCode.Double  => InkSlot.Double(-BitConverter.Int64BitsToDouble(value.Bits))
+          , _                => throw new InkSyntaxException($"operator [-] is not defined for [{value.Kind}]")
         };
 
-        public static InkValue Binary(InkBinary op, InkValue left, InkValue right)
+        public static InkSlot Binary(InkBinary op, in InkSlot left, in InkSlot right)
         {
             if (op is InkBinary.Equal or InkBinary.NotEqual) return Equality(op, left, right);
 
-            if (left?.ValueType is TypeCode.String || right?.ValueType is TypeCode.String)
+            if (left.Kind is TypeCode.String || right.Kind is TypeCode.String)
             {
                 // only string + string : no numeric promotion reaches a string , the language keeps that strict
-                if (op == InkBinary.Add && left?.ValueType is TypeCode.String && right?.ValueType is TypeCode.String)
+                if (op is InkBinary.Add && left.Kind is TypeCode.String && right.Kind is TypeCode.String)
                 {
-                    return InkValue.GetString(left.ValueString + right.ValueString);
+                    return InkSlot.Text(left.Ref as string + (right.Ref as string));
                 }
 
                 throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [String]");
             }
 
-            if (left?.ValueType == TypeCode.Boolean || right?.ValueType == TypeCode.Boolean)
+            if (left.Kind is TypeCode.Boolean || right.Kind is TypeCode.Boolean)
             {
-                var a = IsTruthy(left);
-                var b = IsTruthy(right);
+                var x = IsTruthy(left);
+                var y = IsTruthy(right);
 
                 return op switch
                 {
-                    InkBinary.And   => InkValue.GetBoolValue(a && b)
-                  , InkBinary.Or    => InkValue.GetBoolValue(a || b)
-                  , _               => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Boolean]")
+                    InkBinary.And => InkSlot.Bool(x && y)
+                  , InkBinary.Or  => InkSlot.Bool(x || y)
+                  , _             => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Boolean]")
                 };
             }
 
-            if (left is null || right is null) throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [null]");
+            if (left.Kind is TypeCode.Empty || right.Kind is TypeCode.Empty)
+            {
+                throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [null]");
+            }
 
-            var rank = Math.Max(Rank(left.ValueType), Rank(right.ValueType));
+            var rank = Math.Max(Rank(left.Kind), Rank(right.Kind));
 
-            var valueA = Number(left);
-            var valueB = Number(right);
+            var a = left.Number;
+            var b = right.Number;
 
-            if (rank <= 1) return Integer(op, (int)valueA, (int)valueB);
-            if (rank == 3) return Single(op, (float)valueA, (float)valueB);
+            if (rank <= 1) return Integer(op, (int)a, (int)b);
+            if (rank == 3) return Single(op, (float)a, (float)b);
 
-            return Real(op, valueA, valueB);
+            return Real(op, a, b);
         }
 
         private static int Rank(TypeCode type) => type switch
@@ -1576,100 +1742,90 @@ namespace Arc.UniInk
           , _                => throw new InkSyntaxException($"operator is not defined for [{type}]")
         };
 
-        private static InkValue Integer(InkBinary op, int a, int b) => op switch
+        private static InkSlot Integer(InkBinary op, int a, int b) => op switch
         {
-            InkBinary.Add       => InkValue.GetIntValue(a + b)
-          , InkBinary.Subtract  => InkValue.GetIntValue(a - b)
-          , InkBinary.Multiply  => InkValue.GetIntValue(a * b)
-          , InkBinary.Divide    => b == 0 ? throw new InkSyntaxException("division by zero") : InkValue.GetIntValue(a / b)
-          , InkBinary.Modulo    => b == 0 ? throw new InkSyntaxException("division by zero") : InkValue.GetIntValue(a % b)
-          , InkBinary.Less      => InkValue.GetBoolValue(a < b)
-          , InkBinary.LessEq    => InkValue.GetBoolValue(a <= b)
-          , InkBinary.Greater   => InkValue.GetBoolValue(a > b)
-          , InkBinary.GreaterEq => InkValue.GetBoolValue(a >= b)
+            InkBinary.Add       => InkSlot.Int(a + b)
+          , InkBinary.Subtract  => InkSlot.Int(a - b)
+          , InkBinary.Multiply  => InkSlot.Int(a * b)
+          , InkBinary.Divide    => b == 0 ? throw new InkSyntaxException("division by zero") : InkSlot.Int(a / b)
+          , InkBinary.Modulo    => b == 0 ? throw new InkSyntaxException("division by zero") : InkSlot.Int(a % b)
+          , InkBinary.Less      => InkSlot.Bool(a < b)
+          , InkBinary.LessEq    => InkSlot.Bool(a <= b)
+          , InkBinary.Greater   => InkSlot.Bool(a > b)
+          , InkBinary.GreaterEq => InkSlot.Bool(a >= b)
           , _                   => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Int32]")
         };
 
-        private static InkValue Single(InkBinary op, float a, float b) => op switch
+        private static InkSlot Single(InkBinary op, float a, float b) => op switch
         {
-            InkBinary.Add       => InkValue.GetFloatValue(a + b)
-          , InkBinary.Subtract  => InkValue.GetFloatValue(a - b)
-          , InkBinary.Multiply  => InkValue.GetFloatValue(a * b)
-          , InkBinary.Divide    => InkValue.GetFloatValue(a / b)
-          , InkBinary.Modulo    => InkValue.GetFloatValue(a % b)
-          , InkBinary.Less      => InkValue.GetBoolValue(a < b)
-          , InkBinary.LessEq    => InkValue.GetBoolValue(a <= b)
-          , InkBinary.Greater   => InkValue.GetBoolValue(a > b)
-          , InkBinary.GreaterEq => InkValue.GetBoolValue(a >= b)
+            InkBinary.Add       => InkSlot.Single(a + b)
+          , InkBinary.Subtract  => InkSlot.Single(a - b)
+          , InkBinary.Multiply  => InkSlot.Single(a * b)
+          , InkBinary.Divide    => InkSlot.Single(a / b)
+          , InkBinary.Modulo    => InkSlot.Single(a % b)
+          , InkBinary.Less      => InkSlot.Bool(a < b)
+          , InkBinary.LessEq    => InkSlot.Bool(a <= b)
+          , InkBinary.Greater   => InkSlot.Bool(a > b)
+          , InkBinary.GreaterEq => InkSlot.Bool(a >= b)
           , _                   => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Single]")
         };
 
-        private static InkValue Real(InkBinary op, double a, double b) => op switch
+        private static InkSlot Real(InkBinary op, double a, double b) => op switch
         {
-            InkBinary.Add       => InkValue.GetDoubleValue(a + b)
-          , InkBinary.Subtract  => InkValue.GetDoubleValue(a - b)
-          , InkBinary.Multiply  => InkValue.GetDoubleValue(a * b)
-          , InkBinary.Divide    => InkValue.GetDoubleValue(a / b)
-          , InkBinary.Modulo    => InkValue.GetDoubleValue(a % b)
-          , InkBinary.Less      => InkValue.GetBoolValue(a < b)
-          , InkBinary.LessEq    => InkValue.GetBoolValue(a <= b)
-          , InkBinary.Greater   => InkValue.GetBoolValue(a > b)
-          , InkBinary.GreaterEq => InkValue.GetBoolValue(a >= b)
+            InkBinary.Add       => InkSlot.Double(a + b)
+          , InkBinary.Subtract  => InkSlot.Double(a - b)
+          , InkBinary.Multiply  => InkSlot.Double(a * b)
+          , InkBinary.Divide    => InkSlot.Double(a / b)
+          , InkBinary.Modulo    => InkSlot.Double(a % b)
+          , InkBinary.Less      => InkSlot.Bool(a < b)
+          , InkBinary.LessEq    => InkSlot.Bool(a <= b)
+          , InkBinary.Greater   => InkSlot.Bool(a > b)
+          , InkBinary.GreaterEq => InkSlot.Bool(a >= b)
           , _                   => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Double]")
         };
 
-        private static InkValue Equality(InkBinary op, InkValue left, InkValue right)
+        private static InkSlot Equality(InkBinary op, in InkSlot left, in InkSlot right)
         {
-            var equal = left is null || right is null
-                            ? left is null && right is null
-                            : left.ValueType == TypeCode.String || right.ValueType == TypeCode.String
+            var equal = left.Kind is TypeCode.Empty || right.Kind is TypeCode.Empty
+                            ? left.Kind is TypeCode.Empty && right.Kind is TypeCode.Empty
+                            : left.Kind is TypeCode.String || right.Kind is TypeCode.String
                                 ? Text(left) == Text(right)
-                                : left.ValueType == TypeCode.Boolean || right.ValueType == TypeCode.Boolean
+                                : left.Kind is TypeCode.Boolean || right.Kind is TypeCode.Boolean
                                     ? IsTruthy(left) == IsTruthy(right)
-                                    : Math.Abs(Number(left) - Number(right)) < 1e-9;
+                                    : Math.Abs(left.Number - right.Number) < 1e-9;
 
-            return InkValue.GetBoolValue(op == InkBinary.Equal ? equal : !equal);
+            return InkSlot.Bool(op is InkBinary.Equal ? equal : !equal);
         }
 
-        private static double Number(InkValue value) => value.ValueType switch
+        private static string Text(in InkSlot value) => value.Kind switch
         {
-            TypeCode.Int32  => value.ValueInt
-          , TypeCode.Single => value.ValueFloat
-          , TypeCode.Double => value.ValueDouble
-          , TypeCode.Char   => value.ValueChar
-          , _               => throw new InkSyntaxException($"operator is not defined for [{value.ValueType}]")
-        };
-
-        private static string Text(InkValue value) => value.ValueType switch
-        {
-            TypeCode.String => value.ValueString
-          , TypeCode.Int32  => value.ValueInt.ToString()
-          , TypeCode.Single => value.ValueFloat.ToString("0.###")
-          , TypeCode.Double => value.ValueDouble.ToString("0.###")
-          , TypeCode.Char   => value.ValueChar.ToString()
-          , TypeCode.Boolean => value.ValueBool ? "True" : "False"
-          , _               => string.Empty
+            TypeCode.String  => value.Ref as string
+          , TypeCode.Int32   => ((int)value.Bits).ToString()
+          , TypeCode.Single  => value.SingleValue.ToString("0.###")
+          , TypeCode.Double  => BitConverter.Int64BitsToDouble(value.Bits).ToString("0.###")
+          , TypeCode.Char    => ((char)value.Bits).ToString()
+          , TypeCode.Boolean => value.Bits != 0 ? "True" : "False"
+          , _                => string.Empty
         };
 
         private static string Symbol(InkBinary op) => op switch
         {
-            InkBinary.Add      => "+"
-          , InkBinary.Subtract => "-"
-          , InkBinary.Multiply => "*"
-          , InkBinary.Divide   => "/"
-          , InkBinary.Modulo   => "%"
-          , InkBinary.Less     => "<"
-          , InkBinary.LessEq   => "<="
-          , InkBinary.Greater  => ">"
+            InkBinary.Add       => "+"
+          , InkBinary.Subtract  => "-"
+          , InkBinary.Multiply  => "*"
+          , InkBinary.Divide    => "/"
+          , InkBinary.Modulo    => "%"
+          , InkBinary.Less      => "<"
+          , InkBinary.LessEq    => "<="
+          , InkBinary.Greater   => ">"
           , InkBinary.GreaterEq => ">="
-          , InkBinary.Equal    => "=="
-          , InkBinary.NotEqual => "!="
-          , InkBinary.And      => "&&"
-          , _                  => "||"
+          , InkBinary.Equal     => "=="
+          , InkBinary.NotEqual  => "!="
+          , InkBinary.And       => "&&"
+          , _                   => "||"
         };
     }
 
-    /*================================================================================================================*/
     /*  UniInk                                                                                                        */
     /*================================================================================================================*/
 
@@ -1808,11 +1964,11 @@ namespace Arc.UniInk
 
         internal void NotifySetter(InkValue cell) => cell.Setter?.Invoke(cell);
 
-        internal InkValue CallFunction(int index, InkValue[] stack, int start, int count)
+        internal InkValue CallFunction(int index, InkValue[] buffer, int count)
         {
             var args = new List<object>(count);
 
-            for (var i = 0 ; i < count ; i++) args.Add(stack[start + i]);
+            for (var i = 0 ; i < count ; i++) args.Add(buffer[i]);
 
             var result = functions[index].FuncDelegate(args);
 
