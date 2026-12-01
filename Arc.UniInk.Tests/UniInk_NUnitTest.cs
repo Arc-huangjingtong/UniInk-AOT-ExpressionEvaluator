@@ -3,7 +3,7 @@
 
     /*******************************************************************************************************************
     *  📰 Title    :  UniInk (https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator)                    *
-    *  🔖 Version  :  1.4.0                                                                                           *
+    *  🔖 Version  :  2.0.0                                                                                           *
     *  😀 Author   :  Arc (https://github.com/Arc-huangjingtong)                                                      *
     *  🔑 License  :  MIT (https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/blob/main/LICENSE)     *
     *  🤝 Support  :  [.NET Standard 2.1] [C# 9.0+] [IL2CPP Support]                                                  *
@@ -66,9 +66,9 @@
 
             Ink.RegisterFunction("PAY", new(prms =>
             {
-                var param1 = (MyEnum)((int)(InkValue)prms[0]);
+                var param1 = (MyEnum)((InkValue)prms[0]).ValueInt;
 
-                var param2 = (int)((InkValue)(prms[1]));
+                var param2 = ((InkValue)prms[1]).ValueInt;
 
                 PAY(param1, param2);
                 return null;
@@ -78,7 +78,7 @@
             Ink.RegisterFunction("GET", new(prms =>
             {
                 var param1 = (Card)((InkValue)prms[0]).ValueObject;
-                var param2 = (int)(InkValue)prms[1];
+                var param2 = ((InkValue)prms[1]).ValueInt;
 
                 return param2 switch
                 {
@@ -94,7 +94,7 @@
                 var param1 = (InkValue)prms[0];
                 var param2 = (InkValue)prms[1];
 
-                return new Card() { ID = param1, Rarity = param2 };
+                return new Card() { ID = param1.ValueInt, Rarity = param2.ValueInt };
             }));
 
             Ink.RegisterFunction("FLT", new(prms =>
@@ -467,7 +467,6 @@
             }
 
 #if DEBUG
-            Console.WriteLine(InkValue.GetTime);
             Console.WriteLine(InkValue.ReleaseTime);
 #endif
 
@@ -486,7 +485,6 @@
             }
 
 #if DEBUG
-            Console.WriteLine(InkValue.GetTime);
             Console.WriteLine(InkValue.ReleaseTime);
 #endif
         }
@@ -537,7 +535,6 @@
                 InkValue.Release(res);
             }
 
-            // Console.WriteLine(InkValue.GetTime);
             // Console.WriteLine(InkValue.ReleaseTime);
         }
 
@@ -869,7 +866,7 @@
             shared.RegisterVariable("Cards",  InkValue.GetObjectValue(cards));
             shared.RegisterVariable("Rarity", InkValue.GetIntValue(5));
             shared.RegisterFunction("SUM", new InkFunction(prms => InkValue.GetIntValue(
-                                                                                        (int)(InkValue)prms[0] + (int)(InkValue)prms[1] + (int)(InkValue)prms[2])));
+                                                                                        ((InkValue)prms[0]).ValueInt + ((InkValue)prms[1]).ValueInt + ((InkValue)prms[2]).ValueInt)));
             shared.RegisterFunction("GET", new InkFunction(prms => InkValue.GetIntValue(((Card)((InkValue)prms[0]).ValueObject).Rarity)));
             shared.RegisterFunction("FLT", new InkFunction(prms =>
             {
@@ -1213,7 +1210,6 @@
                 InkValue.Release(value);
             }
 #if DEBUG
-            Console.WriteLine(InkValue.GetTime);
             Console.WriteLine(InkValue.ReleaseTime);
 #endif
         }

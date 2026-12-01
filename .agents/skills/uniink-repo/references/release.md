@@ -1,7 +1,7 @@
 # Release checklist ( copy into the PR / notes )
 
 - [ ] `<Version>` bumped in `Arc.UniInk/Arc.UniInk.csproj`
-- [ ] source headers ( `UniInk.cs` , `UniInk.Extensions.cs` ) and the test header updated
+- [ ] source header ( `UniInk.cs` ) and the test header updated
 - [ ] README version badge updated
 - [ ] `CHANGELOG.md` : `[Unreleased]` turned into `[X.Y.Z] - YYYY-MM-DD` , new empty `[Unreleased]` ,
       compare links added

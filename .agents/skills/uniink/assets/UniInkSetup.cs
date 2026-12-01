@@ -12,7 +12,7 @@ namespace YourGame
         [Tooltip("Expression evaluated on Start. See the UniInk SKILL.md for the supported syntax.")]
         [SerializeField] private string expression = "1 + 2 * 3";
 
-        [Tooltip("Optional if statement, evaluated with UniInk.Extensions.cs.")]
+        [Tooltip("An if statement, compiled to jumps by the same file.")]
         [SerializeField] private string condition = "if ( hp < 20 ) { return 1 } else { return 0 }";
 
         [Tooltip("Mirrored into this field by the setter, so a script can write it back.")]

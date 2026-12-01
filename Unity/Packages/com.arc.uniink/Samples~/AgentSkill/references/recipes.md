@@ -109,22 +109,22 @@ ink.RegisterVariable("time", InkValue.SetGetter(InkValue.GetDoubleValue(0), valu
 ink.Evaluate("time > 5.0");            // bool
 ```
 
-## Evaluate the same constant expression many times
+## Evaluate the same expression many times
+
+Nothing to do : the engine compiles a source the first time it sees it and caches the instructions by the source
+string , so the loop below lexes once and runs instructions 999 more times .
 
 ```csharp
-var compiled = ink.CompileLexerAndFill(expression, 0, expression.Length - 1);
-
 for (var i = 0 ; i < 1000 ; i++)
 {
-    var value = UniInk.ExecuteProcess(compiled);
+    var value = ink.Evaluate(expression);
 
     var r = value.GetResult_Int();     // releases the result
-
-    InkSyntaxList.Recover(compiled);   // resets the list so the next call evaluates again
 }
 ```
 
-Do **not** share `compiled` between threads — each thread keeps its own pools , and the list belongs to one.
+`ClearCache()` drops the compiled programs when the sources change shape at runtime and the cache should not keep
+them.
 
 ## Report an error to a designer
 

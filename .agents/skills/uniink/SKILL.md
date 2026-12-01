@@ -5,7 +5,7 @@ license: MIT
 compatibility: .NET Standard 2.0+ or Unity 2021.3+ (C# 9, IL2CPP supported). No runtime dependencies, no network, works offline.
 metadata:
   package: Arc.UniInk
-  version: "1.4.0"
+  version: "2.0.0"
   min-unity: "2021.3"
   min-dotnet: "netstandard2.0"
   repository: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator
@@ -13,8 +13,9 @@ metadata:
 
 # UniInk
 
-UniInk evaluates **expressions and mini-scripts** written in a small C#-like language. One file
-( `UniInk.cs` ) plus an optional extension file ( `UniInk.Extensions.cs` for `if` / `else` ). It never uses
+UniInk evaluates **expressions and mini-scripts** written in a small C#-like language. One file ( `UniInk.cs` )
+plus an optional tool file ( `UniInk.Extensions.cs` : `RemoveComments` , typed `EvaluateInt` / `EvaluateBool` ).
+`if` / `else` compiles to jumps in the core , so it does not need the extension. It never uses
 reflection, boxes nothing on the common path and allocates nothing per evaluation — as long as the caller
 follows the release contract below.
 
@@ -33,13 +34,13 @@ var answer = value.GetResult_Int();       // 7 , and the instance goes back to t
 ```
 
 ```csharp
-// if / else lives in UniInk.Extensions.cs ( same namespace )
+// if / else is compiled to jumps by the core file
 var r = ink.EvaluateInt("if ( hp < 20 ) { return 1 } else { return 0 }");
 ```
 
 ## The two rules that break code
 
-1. **Release what you get.** `Evaluate` and `ExecuteProcess` return a pooled `InkValue`. Read it with
+1. **Release what you get.** `Evaluate` returns a pooled `InkValue`. Read it with
    `GetResult_Int` / `_Bool` / `_Float` / `_Double` / `_Char` / `_String` / `_Object` ( they release it ) or call
    `InkValue.Release( value )` . Forgetting it drains the pool and turns "zero allocation" into "allocates".
 2. **Do not write syntax the language does not have.** `while` , `for` , `a[0]` , `a.b` , `(int)x` , `x ? y : z` ,
@@ -50,13 +51,13 @@ var r = ink.EvaluateInt("if ( hp < 20 ) { return 1 } else { return 0 }");
 | The task asks for… | Do this |
 |---|---|
 | a formula with numbers and comparison | plain `Evaluate` , see [references/syntax.md](references/syntax.md) |
-| a condition with branches | `Evaluate_IfStatement` / `EvaluateInt` from `UniInk.Extensions.cs` |
+| a condition with branches | `Evaluate_IfStatement` in the core , `EvaluateInt` in `UniInk.Extensions.cs` |
 | reading a game value inside the expression | `RegisterVariable` ( a cell ) , then assign to it to write back |
 | a value that must refresh on each read | `InkValue.SetGetter` |
 | writing an assignment back into your own field | `InkValue.SetSetter` or `RegisterVariable( name , cell , setter )` |
 | a custom function | `RegisterFunction( name , new InkFunction( args => … ) )` |
 | filtering a list with a lambda | register a helper like `FLT( Config , var c => GET( c , Rarity ) == 2 )` |
-| evaluating the same constant expression in a loop | `CompileLexerAndFill` once + `ExecuteProcess` + `InkSyntaxList.Recover` , see [references/interop.md](references/interop.md) |
+| evaluating the same expression in a loop | `ink.Evaluate(source)` — the compiled program is cached by source , see [references/recipes.md](references/recipes.md) |
 | loops , arrays , classes , casts | **not supported** — tell the user, do not fake it |
 | a new operator or keyword | the operator table is a plain static list ; extend `InkOperator` and the dispatch , not the caller |
 

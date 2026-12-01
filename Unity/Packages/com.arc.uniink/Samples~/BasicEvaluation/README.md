@@ -7,5 +7,5 @@
 The sample shows the three things most projects need:
 
 - `ink.Evaluate(expression)` returns an `InkValue` that **you own** — release it with `GetResult_*` or `InkValue.Release`
-- `ink.EvaluateInt(ifStatement)` from `UniInk.Extensions.cs` evaluates an `if` statement and releases the value internally
+- `ink.EvaluateInt(ifStatement)` evaluates an `if` statement and releases the value internally
 - a failure throws `InkSyntaxException`, which carries `Position` and `Expression`

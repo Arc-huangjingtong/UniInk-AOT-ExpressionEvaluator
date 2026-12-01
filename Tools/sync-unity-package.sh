@@ -49,6 +49,7 @@ if [[ -n "$skill_version" && "$skill_version" != "$version" ]]; then
 fi
 
 # ---------- sources ----------
+# UniInk.cs is the evaluator , UniInk.Extensions.cs the optional tools beside it
 for file in UniInk.cs UniInk.Extensions.cs; do
     if ! diff -q "$ROOT/Arc.UniInk/$file" "$PACKAGE/Runtime/$file" >/dev/null 2>&1; then
         echo "source drift: Runtime/$file"

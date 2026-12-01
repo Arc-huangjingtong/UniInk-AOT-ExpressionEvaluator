@@ -1,6 +1,6 @@
 ---
 name: uniink-repo
-description: Develop the UniInk repository itself — build , test , benchmark , update the Unity package , release. Use when a task changes Arc.UniInk.cs , UniInk.Extensions.cs , the tests , the benchmarks , the UPM package under Unity/ , the skills , the CI workflows or the release process.
+description: Develop the UniInk repository itself — build , test , benchmark , update the Unity package , release. Use when a task changes Arc.UniInk/UniInk.cs , the legacy engine under Arc.UniInk.Benchmark/References/UniInk.Legacy/ , the tests , the benchmarks , the UPM package under Unity/ , the skills , the CI workflows or the release process.
 license: MIT
 compatibility: Needs the .NET 10 SDK ( the benchmark targets net10.0 ) , bash , python3 and npm on the PATH. No network for the build itself , NuGet access for restore.
 metadata:
@@ -20,10 +20,10 @@ one channel and forgetting the others, so the rules below are about keeping them
 
 ```
 Arc.UniInk/               the library ( netstandard2.0 + netstandard2.1 )
-  UniInk.cs               2 750 lines , the whole evaluator , hard limit ~3 000 lines
-  UniInk.Extensions.cs    if / else , RemoveComments , EvaluateInt / EvaluateBool
+  UniInk.cs               the whole evaluator : lexer , compiler , machine , value , API
 Arc.UniInk.Tests/         NUnit , the only test project
 Arc.UniInk.Benchmark/     BenchmarkDotNet , NOT a test project anymore
+  Legacy/                 the 1.4 engine as a copy , namespace Arc.UniInk.Legacy , A/B only
 Unity/Packages/com.arc.uniink/   the UPM package ( sources are a COPY )
 .agents/skills/          the shared Agent Skills tree ( .claude / .cursor / .github link to it )
   uniink/                 the consumer skill ( shipped in the nupkg and the Unity package )
@@ -73,7 +73,9 @@ assertions are `#if DEBUG`.
 ## Adding a feature
 
 1. Write the failing test first ( `Arc.UniInk.Tests/UniInk_NUnitTest.cs` , numbered region ) .
-2. Implement in `Arc.UniInk/UniInk.cs` ( or `UniInk.Extensions.cs` ) .
+2. Implement in `Arc.UniInk/UniInk.cs` — it is the only library file . Keep the same behaviour in
+   `Arc.UniInk.Benchmark/References/UniInk.Legacy/` only if the change is a bug every engine needs ; a new feature does not belong
+   there , the legacy copy is frozen as the A/B reference .
 3. `dotnet test` Release + Debug .
 4. `bash Tools/sync-unity-package.sh` and commit both copies together .
 5. Update `skills/uniink/` if the public API or syntax changed , `README.md` and `CHANGELOG.md` .

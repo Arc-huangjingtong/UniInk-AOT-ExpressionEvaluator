@@ -129,7 +129,7 @@ namespace Arc.UniInk.Sample.Sokoban.Core
 
             try
             {
-                // the policy may use if / else , that lives in UniInk.Extensions.cs
+                // the policy may use if / else , compiled to jumps by UniInk.cs
                 var value = ink.Evaluate_IfStatement(policy) as InkValue;
 
                 if (value is null)

@@ -2,6 +2,12 @@
 
 See the [project changelog](https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/blob/main/CHANGELOG.md).
 
+## [2.0.0] - unreleased
+
+- the package is one file now : `UniInk.cs` , no `UniInk.Extensions.cs`
+- the evaluator compiles the expression once and runs it on a stack machine ( 16x faster on the arithmetic
+  benchmark , 111x on the if statement benchmark , still 0 B per evaluation )
+
 ## [1.4.0] - 2026-11-28
 
 - the agent skill ships as the **Agent Skill ( AI )** sample ( `Samples~/AgentSkill` )

@@ -1,6 +1,6 @@
 # Syntax that parses
 
-Everything below is accepted by the lexer in `UniInk.cs` ( `CompileLexerAndFill` ).
+Everything below is accepted by the lexer in `UniInk.cs`.
 
 ## Literals
 
@@ -40,7 +40,7 @@ A **script** is a sequence of statements separated by `;` :
 var a = 1; var b = 2; a + b
 ```
 
-`if` ( `UniInk.Extensions.cs` ) :
+`if` ( same file since 2.0 ) :
 
 ```
 if ( condition ) { return value }
@@ -66,5 +66,5 @@ It is not a value you can store.
 
 ## Comments
 
-`//` and `/* */` are stripped by `UniInkExtensions.RemoveComments`, which `Evaluate_IfStatement`
+`//` and `/* */` are skipped by the lexer itself ; `UniInkExtensions.RemoveComments` is only for a caller
 calls for you. `Evaluate` itself does **not** strip them.

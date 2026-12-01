@@ -34,6 +34,9 @@ python3 Tools/check-skills.py                                     # the skills a
 
 ## Rules
 
+- the library is two files : `Arc.UniInk/UniInk.cs` (the evaluator) and `Arc.UniInk/UniInk.Extensions.cs` (the
+  optional tools) ; the 1.4 engine lives in `Arc.UniInk.Benchmark/References/UniInk.Legacy/` as the A/B reference
+  and must stay out of the package
 - edit `Arc.UniInk/*.cs` , never `Unity/Packages/com.arc.uniink/Runtime/*.cs` — that directory is a copy
 - no reflection , no `Reflection.Emit` , no `RegexOptions.Compiled` : the target is IL2CPP
 - keep the evaluation path at 0 B per evaluation ; release every `InkValue` you take
