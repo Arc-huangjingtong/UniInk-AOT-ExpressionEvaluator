@@ -1,0 +1,17 @@
+if ( px < 6 && ! BOX_AT( right ) ) { return right } else { return up }
+if ( px < 6 && ! BOX_AT( right ) ) { return right } else { return up }
+if ( py > 1 && ! BOX_AT( up ) ) { return up } else { return left }
+if ( py > 1 && ! BOX_AT( up ) ) { return up } else { return left }
+if ( BOX_AT( left ) && ! WALL( px - 2 , py ) ) { return left } else { return down }
+if ( BOX_AT( left ) && ! WALL( px - 2 , py ) ) { return left } else { return down }
+if ( BOX_AT( left ) && ! WALL( px - 2 , py ) ) { return left } else { return down }
+if ( BOX_AT( left ) && ! WALL( px - 2 , py ) ) { return left } else { return down }
+if ( py < 3 && ! BOX_AT( down ) ) { return down } else { return right }
+if ( py < 3 && ! BOX_AT( down ) ) { return down } else { return right }
+if ( px < 4 && ! BOX_AT( right ) ) { return right } else { return up }
+if ( px < 4 && ! BOX_AT( right ) ) { return right } else { return up }
+if ( BOX_AT( up ) && ! WALL( px , py - 2 ) ) { return up } else { return right }
+if ( px < 5 && ! BOX_AT( right ) ) { return right } else { return up }
+if ( px < 5 && ! BOX_AT( right ) ) { return right } else { return up }
+if ( BOX_AT( left ) && ! WALL( px - 2 , py ) ) { return left } else { return down }
+if ( BOX_AT( left ) && ! WALL( px - 2 , py ) ) { return left } else { return down }

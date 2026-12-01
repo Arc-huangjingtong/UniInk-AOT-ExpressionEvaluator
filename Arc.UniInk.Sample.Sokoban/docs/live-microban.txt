@@ -1,0 +1,12 @@
+# The expressions the agent issued live, one line per turn, on Microban 10 (level 4).
+# Each line was evaluated by UniInk against the board printed by the previous turn.
+RDDRRUULL
+RRDDRRUUU
+UURRDDDLR
+UUULLDDDL
+LDDRRUUUU
+DDDDLLLLU
+URRRLDDRR
+UUUDDDLLL
+LLLUURRRR
+RLDDRRUU

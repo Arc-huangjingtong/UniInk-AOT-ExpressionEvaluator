@@ -49,6 +49,19 @@ namespace Arc.UniInk.Sample.Sokoban.App
                     Ask(args.Length > 1 ? int.Parse(args[1]) : Levels.Count - 1, args.Skip(2));
 
                     return true;
+                case "--reset" :
+                    Reset(args.Length > 1 ? int.Parse(args[1]) : Levels.Count - 1,
+                          args.Length > 2 ? args[2] : "session.json");
+
+                    return true;
+                case "--step" :
+                    Step(args.Length > 1 ? args[1] : "session.json", args.Skip(2));
+
+                    return true;
+                case "--show" :
+                    Show(args.Length > 1 ? args[1] : "session.json");
+
+                    return true;
                 case "--script" :
                     Play(args.Length > 1 ? int.Parse(args[1]) : Levels.Count - 1,
                          File.ReadAllLines(args.Length > 2 ? args[2] : "policies.txt")
@@ -58,6 +71,110 @@ namespace Arc.UniInk.Sample.Sokoban.App
                     return true;
                 default :
                     return false;
+            }
+        }
+
+        /// <summary> One line of state : the level and the moves played so far , so a turn can span two processes </summary>
+        private sealed class Session
+        {
+            public int    Level { get; set; }
+            public string Moves { get; set; } = string.Empty;
+        }
+
+        private static Session LoadSession(string path)
+        {
+            if (!File.Exists(path)) throw new FileNotFoundException("no session , run --reset first", path);
+
+            var text = File.ReadAllText(path);
+
+            return System.Text.Json.JsonSerializer.Deserialize<Session>(text) ?? new Session();
+        }
+
+        private static void SaveSession(string path, Session session) =>
+            File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(session));
+
+        /// <summary> Rebuild the game from the level and the moves that were played </summary>
+        private static Game Replay(Session session)
+        {
+            var game = new Game(Levels.Get(session.Level));
+
+            foreach (var move in session.Moves) game.Move((Direction)"URDL".IndexOf(move));
+
+            return game;
+        }
+
+        private static void Reset(int level, string path)
+        {
+            var session = new Session { Level = level };
+
+            SaveSession(path, session);
+
+            var game = Replay(session);
+
+            Console.WriteLine(Bold($"session opened : level {level} · {game.Level.Name}"));
+            Console.WriteLine(game.Render());
+        }
+
+        private static void Show(string path)
+        {
+            var game = Replay(LoadSession(path));
+
+            Console.WriteLine(game.Render());
+            Console.WriteLine(Dim($"[ px {game.PlayerX} py {game.PlayerY} · steps {game.Steps} · pushes {game.Pushes} · boxes {Home(game)}/{game.Boxes.Count} ]"));
+        }
+
+        /// <summary> Evaluate one expression against the stored game , apply it , store the result back </summary>
+        private static void Step(string path, IEnumerable<string> expressions)
+        {
+            var session = LoadSession(path);
+            var game    = Replay(session);
+
+            foreach (var expression in expressions)
+            {
+                if (game.Solved)
+                {
+                    Console.WriteLine(Green("already solved"));
+
+                    break;
+                }
+
+                var result = new Protocol(game).Evaluate(expression);
+
+                Console.WriteLine($"{Dim("expr")} : {Cyan(expression)}");
+
+                if (!result.Ok)
+                {
+                    Console.WriteLine(Red($"fail : {result.Error}"));
+
+                    return;
+                }
+
+                Console.WriteLine($"{Dim("moves")} : {string.Join(" ", result.Moves.Select(d => Arrow[(int)d]))}" +
+                                  Dim(result.FromAction ? "  ( action letters )" : "  ( direction code )"));
+
+                foreach (var direction in result.Moves)
+                {
+                    if (!game.Move(direction))
+                    {
+                        Console.WriteLine(Red($"stop : {Arrow[(int)direction]} is blocked , nothing was written"));
+
+                        return;
+                    }
+
+                    session.Moves += "URDL"[(int)direction];
+                }
+
+                SaveSession(path, session);
+
+                Console.WriteLine(game.Render());
+                Console.WriteLine(Dim($"[ px {game.PlayerX} py {game.PlayerY} · steps {game.Steps} · pushes {game.Pushes} · boxes {Home(game)}/{game.Boxes.Count} ]"));
+
+                if (game.Solved)
+                {
+                    Console.WriteLine(Green($"solved in {game.Steps} steps with {game.Pushes} pushes"));
+
+                    return;
+                }
             }
         }
 

@@ -114,35 +114,51 @@ dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- --list
 dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- --ask 4 \
   "px" "py" "BOX( 4 , 4 )" "GOAL( 7 , 1 ) && GOAL( 7 , 2 )" "CAN_MOVE( right )"
 
-# play a script : one policy per line , one evaluation per turn
+# play live : one turn per process , the board printed in between
+dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- --reset 4 /tmp/session.json
+dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- --step  /tmp/session.json "RDDRRUULL"
+dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- --show  /tmp/session.json
+
+# or replay a recorded session : one policy per line , one evaluation per turn
 dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- \
-  --script 4 docs/agent-policies.txt
+  --script 4 docs/live-microban.txt
 
 # the shortest solution , as URDL letters
 dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- --solve 4
 ```
 
-The same script can be played **in the window** , one expression at a time : pick level 5 , paste a policy , press
-**Run one turn** , repeat . The gif below is exactly that — fifteen turns , from `0/3` boxes home to `Solved!` :
+The same turns can be played **in the window** , one expression at a time : pick level 5 , paste a policy , press
+**Run one turn** , repeat :
 
-[![The agent plays Microban 10](docs/agent-play-poster.png)](docs/agent-play.mp4)
+![The agent playing Microban 10](docs/agent-play-excerpt.gif)
 
-**→ [docs/agent-play.mp4](docs/agent-play.mp4) — 72 seconds , one move per step , with sound**
+*GitHub does not inline-play an `mp4` that lives in the repository — its markdown sanitiser drops a `<video>` tag
+whose `src` is a repo path — so the loop above is the inline preview and the full recording is one click away.*
+
+**→ [docs/agent-play.mp4](docs/agent-play.mp4)** — the full run , 50 s , with the soundtrack
+
+**→ [docs/agent-play.mp4](docs/agent-play.mp4) — 50 seconds , one move per step , with sound**
 
 The video shows an agent working in the window :
+
+The expressions in the video are the ones the agent issued **live** , one `--step` per turn , each written after
+looking at the board the previous turn printed . The record — including the first attempt that deadlocked the level
+and the reset — is in [docs/agent-play.md](docs/agent-play.md) .
 
 1. it **types** the expression one character at a time , with a caret and a key click ,
 2. it runs the plan **one move per step** , with the thinking beat `【。】` → `【。。】` → `【。。。】` before each step ,
 3. when the line is spent it **deletes it quickly** ( four characters per beat ) and types the next one ,
 4. at the end the boxes ripple home , the level reports `Solved!` and a chime closes the take .
 
-Six of the fifteen turns are **decisions written with the board functions** instead of replayed letters :
+The ten expressions in the video are the ones the agent issued **live** — one `--step` per turn , each written after
+looking at the board the previous turn printed . They are letter runs : the route was planned with the sample's own
+BFS solver ( `--solve` ) and then executed turn by turn . The function-driven turns — `WALL` / `FREE` / `BOX` /
+`CAN_MOVE` over `px` / `py` — are in the live session on the third level , see
+[docs/live-session.md](docs/live-session.md) :
 
 ```
-if ( ! WALL( px + 1 , py ) ) { return right } else { return left }
-if ( CAN_MOVE( down ) ) { return down } else { return up }
-if ( FREE( px , py - 1 ) || BOX( px , py - 1 ) ) { return up } else { return down }
-if ( CAN_MOVE( up ) ) { return up } else { return left }
+if ( BOX_AT( left ) && ! WALL( px - 2 , py ) ) { return left } else { return down }
+if ( px < 5 && ! BOX_AT( right ) )            { return right } else { return up }
 ```
 
 The soundtrack is generated from the same frame timeline — a slow pad under one sound per event , so every click ,
@@ -152,15 +168,12 @@ The same playback is built into the app , so you can record it without typing an
 
 ```bash
 dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- \
-  --replay 4 Arc.UniInk.Sample.Sokoban/docs/agent-policies.txt
+  --replay 4 Arc.UniInk.Sample.Sokoban/docs/live-microban.txt
 ```
 
-![Fifteen turns in the window](docs/sokoban-play.gif)
-
-![Six of the fifteen turns](docs/sokoban-play-sheet.png)
 
 The recorded run is in [docs/agent-play.md](docs/agent-play.md) : the questions the agent asked , then the turns ,
-with the board after each one . Add a delay as a fourth argument ( `--script 4 docs/agent-policies.txt 400` ) when
+with the board after each one . Add a delay as a fourth argument ( `--script 4 docs/live-microban.txt 400` ) when
 you want the turns to play back slowly on screen .
 
 ## Structure
