@@ -4,19 +4,18 @@
     /*==================================================  SUMMARY  ===================================================*/
     /* Title    :  UniInk (https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator)                       */
     /* Author   :  Arc (https://github.com/Arc-huangjingtong)                                                         */
-    /* Version  :  2.0.0 (AOT expression evaluator)                                                                   */
+    /* Version  :  3.0.0 (AOT expression evaluator)                                                                   */
     /* Licence  :  MIT (https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/blob/main/LICENSE)        */
     /* Support  :  [netstandard2.0 / 2.1] [C# 9.0+] [IL2CPP Support]                                                  */
-    /* Feature  :  [Easy-use] [High performance] [zero GC!] [zero reflection runtime] [Thread-safe]                   */
-    /* Engine   :  [one file] [Pratt parser] [flat instructions] [stack machine] [compile on first use]               */
-    /* ============================================================================================================== */
+    /* Feature  :  [Easy-use] [High performance] [zero GC] [zero boxing] [no reflection] [Thread-safe] [IL2CPP]       */
+    /*================================================================================================================*/
 
     /*===================================================  GUIDE  ====================================================*/
     /* 1. Quickly Start :                                                                                             */
     /*    // 1.1 create a new instance                                                                                */
     /*    var ink   = new UniInk();                                                                                   */
     /*                                                                                                                */
-    /*    // 1.2 use Evaluate and input an expression string                                                          */
+    /*    // 1.2 use Evaluate and input an expression string , the result is a value type                             */
     /*    var res01 = ink.Evaluate("3 + 5 * 2").GetResult_Int();                                                      */
     /*                                                                                                                */
     /* 2. Operate Features :                                                                                          */
@@ -35,541 +34,390 @@
     /*    var res06 = ink.Evaluate("\"Hello\"+\"World\"+\"!\"").GetResult_String();                                   */
     /*                                                                                                                */
     /* 3. Call C# Layer                                                                                               */
-    /*    // 3.1 Register a local function(param: IList<object> return: object)                                       */
-    /*    object SUM(IList<object> list)                                                                              */
-    /*    {                                                                                                           */
-    /*       // the param and return value must be InkValue,and its will be auto released                             */
-    /*       // If you are not in the above situations to generate InkValue, you will produce GC                      */
-    /*       // Such as :                                                                                             */
-    /*       // var temp = inkValue + inkValue                                                                        */
-    /*       // and temp is not return value, you must use InkValue.Release(temp) to release it                       */
-    /*       var param1 = (InkValue)list[0];                                                                          */
-    /*       var param2 = (InkValue)list[1];                                                                          */
-    /*       var param3 = (InkValue)list[2];                                                                          */
-    /*       var sum    = InkValue.GetIntValue(param1.ValueInt + param2.ValueInt + param3.ValueInt);                  */
-    /*       return sum;                                                                                              */
-    /*     }                                                                                                          */
-    /*     // the register function API                                                                               */
-    /*     ink.RegisterFunction("SUM", new InkFunction(SUM));                                                         */
-    /*     var res07 = ink.Evaluate("SUM(SUM(1,2,-3),SUM(1,2,3),1) + SUM(1,2,3)")                                     */
+    /*    // 3.1 Register a local function : it reads the window it is given , no copy and no boxing                  */
+    /*    static InkValue SUM(InkArgs args) => InkValue.Int(args.Int(0) + args.Int(1) + args.Int(2));                 */
     /*                                                                                                                */
-    /*     // 3.2 Register Variable                                                                                   */
-    /*     ink.RegisterVariable("Age", InkValue.GetIntValue(25));                                                     */
-    /*     ink.RegisterVariable("Ages", InkValue.GetObjectValue(new List<int>(){11,12,13,14,15}));                    */
-    /*     ink.RegisterVariable("IsBoy", InkValue.GetBoolValue(true));                                                */
+    /*    // the register function API                                                                                */
+    /*    ink.RegisterFunction("SUM", SUM);                                                                           */
+    /*    var res07 = ink.Evaluate("SUM(SUM(1,2,-3),SUM(1,2,3),1) + SUM(1,2,3)").GetResult_Int();                     */
     /*                                                                                                                */
-    /*  4. Scripts Features                                                                                           */
-    /*     // 4.1 Evaluate Scripts(use Semicolon[;] to split the scripts)                                             */
-    /*     // 4.2 The last expression will be the result of the script, so you can use it to return a value           */
-    /*     var res08 = ink.Evaluate("var a = 1; var b = 2; a + b;").GetResult_Int();                                  */
-    /*     // 4.3 Can use registered functions and variables in scripts                                               */
-    /*     var res09 = ink.Evaluate("var a = 1; var b = 2; SUM(a,b,Age);").GetResult_Int();                           */
-    /*     // 4.4 If statement , and it is compiled to jumps like everything else                                    */
-    /*     var res10 = ink.Evaluate_IfStatement("if ( a > 1 ) { return 1 } else { return 0 }");                       */
-    /*     // or simply :                                                                                             */
-    /*     // res11 needs the optional UniInk.Extensions.cs : ink.EvaluateInt(...) returns int?                       */
+    /*    // 3.2 Register Variable , a cell the script may read and assign                                            */
+    /*    ink.RegisterVariable("Age",   InkValue.Int(25));                                                            */
+    /*    ink.RegisterVariable("Ages",  InkValue.Obj(new List<int>() { 11, 12, 13, 14, 15 }));                        */
+    /*    ink.RegisterVariable("IsBoy", InkValue.Bool(true));                                                         */
     /*                                                                                                                */
-    /*  5. Other Features                                                                                             */
+    /* 4. Scripts Features                                                                                            */
+    /*    // 4.1 Evaluate Scripts(use Semicolon[;] to split the scripts)                                              */
+    /*    // 4.2 The last expression will be the result of the script, so you can use it to return a value            */
+    /*    var res08 = ink.Evaluate("var a = 1; var b = 2; a + b;").GetResult_Int();                                   */
+    /*    // 4.3 Can use registered functions and variables in scripts                                                */
+    /*    var res09 = ink.Evaluate("var a = 1; var b = 2; SUM(a,b,Age);").GetResult_Int();                            */
+    /*    // 4.4 If statement , and it is compiled to jumps like everything else                                      */
+    /*    var res10 = ink.Evaluate_IfStatement("if ( a > 1 ) { return 1 } else { return 0 }").GetResult_Int();        */
+    /*    // res11 needs the optional UniInk.Extensions.cs : ink.EvaluateInt(...) answers int?                        */
     /*                                                                                                                */
-    /*     // 5.1 Custom Lambda Predicate<T> Expression                                                               */
-    /*     List<int> AgeSearch(IList<int> ages, Predicate<int> func)                                                  */
-    /*     {                                                                                                          */
-    /*         var list = new List<int>();                                                                            */
+    /* 5. Other Features                                                                                              */
     /*                                                                                                                */
-    /*         foreach (var card in ages)                                                                             */
-    /*         {                                                                                                      */
-    /*             if (func(card))                                                                                    */
-    /*             {                                                                                                  */
-    /*                list.Add(card);                                                                                 */
-    /*             }                                                                                                  */
-    /*         }                                                                                                      */
+    /*    // 5.1 A lambda parameter reaches the host as a Predicate<object>                                           */
+    /*    var res12 = ink.Evaluate("AgeSearch(Ages, var b => GET(b, Rarity) == 2)").GetResult_Object();               */
     /*                                                                                                                */
-    /*         return list;                                                                                           */
-    /*     }                                                                                                          */
-    /*     var res12 = ink.Evaluate("AgeSearch(Ages,var b => GET(b, Rarity) == 2)").GetResult_Object();               */
+    /*    // 5.2 Custom Getter : runs where the name is read and answers what that read sees                          */
+    /*    ink.RegisterVariable("grower", new InkVariable { OnRead = cell => InkValue.Int(cell.Value.ValueInt + 1) }); */
     /*                                                                                                                */
-    /*     // 5.2 Custom Getter (when you evaluate the variable, it will be auto called)                              */
-    /*     ink.RegisterVariable("grower", InkValue.SetGetter(InkValue.GetIntValue(0), value => value.ValueInt++));    */
+    /*    // 5.3 Custom Setter : runs after every assignment , with the value that was written                        */
+    /*    var hp = new InkVariable { Value = InkValue.Int(100), OnWrite = value => player.Hp = value.ValueInt };      */
+    /*    ink.RegisterVariable("hp", hp);                                                                             */
     /*                                                                                                                */
-    /*     // 5.3 Custom Setter (when you assign to the variable, it will be auto called)                             */
-    /*     ink.RegisterVariable("hp", InkValue.SetSetter(InkValue.GetIntValue(100), value => hp = value.ValueInt));   */
+    /* 6. Compile Once , Run Many                                                                                     */
+    /*    // 6.1 Evaluate compiles and runs in one call and allocates nothing : good for an expression                */
+    /*    //     touched once .                                                                                       */
+    /*    // 6.2 A rule touched every frame is compiled once and run : about five times faster .                      */
+    /*    var rule = ink.Compile("hp > 0");                                                                           */
     /*                                                                                                                */
-    /*  6. About The 2.0 Engine                                                                                       */
-    /*     // 6.1 The source is compiled on first use and cached by string , so a rule evaluated every frame runs     */
-    /*     //     instructions instead of being lexed again .                                                         */
-    /*     // 6.2 The machine stack holds structs , arithmetic never touches the pool ; an InkValue is built only at  */
-    /*     //     the boundary , so release what Evaluate hands back .                                                */
-    /*     // 6.3 No reflection and no dynamic code : the same file runs on IL2CPP .                                  */
+    /*    // every frame :                                                                                            */
+    /*    var open = rule.Run().GetResult_Bool();                                                                     */
     /*                                                                                                                */
-    /*======================================================    ======================================================*/
+    /*    // 6.3 A program is a snapshot of the names it was compiled with : register first , compile after .         */
+    /*    // 6.4 No reflection and no dynamic code : the same file runs on IL2CPP .                                   */
+    /*================================================================================================================*/
 
 
     using System;
     using System.Collections.Generic;
 
+    // ReSharper disable PartialTypeWithSinglePart
+    // ReSharper disable InvocationIsCultureSensitive
 
-    /// <summary> The evaluator : the same public surface as 1.4 , a compiler and a stack machine inside </summary>
-    public sealed class UniInk
+    /// <summary> The C# Evaluator easy to use : you can execute simple expression or scripts with a string </summary>
+    /// <remarks> If you want to custom your own rules , you should read the code easily and modify it ! </remarks>
+    public sealed partial class UniInk
     {
-        /**************************************************  Config  **************************************************/
-
-        private readonly Dictionary<string, int>                                                variableSlots = new(32);
-        private readonly List<InkValue>                                                         variables     = new(32);
-        private readonly Dictionary<string, int>                                                functionSlots = new(32);
-        private readonly List<InkFunction>                                                      functions     = new(32);
-        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, InkProgram> programs      = new();
-
         /***************************************************  Ctor  ***************************************************/
 
-        /// <summary> Constructor : an empty interpreter , register the variables and functions afterwards </summary>
+        /// <summary> Constructor : the default constructor </summary>
         public UniInk() { }
 
-        /*************************************************  Register  *************************************************/
+        /***************************************************  Prop  ***************************************************/
 
-        /// <summary> Register a local variable </summary>
-        /// <param name="name"> the name used inside the expression </param>
-        /// <param name="value"> the variable cell , it is kept by the table </param>
-        public void RegisterVariable(string name, InkValue value)
+        private readonly Dictionary<string, InkVariable>             variables = new(32);
+        private readonly Dictionary<string, Func<InkArgs, InkValue>> functions = new(32);
+
+        /***************************************************  APIs  ***************************************************/
+
+        /// <summary> Compile a source into a program the caller keeps and runs as often as it likes </summary>
+        /// <remarks> Compile once , run many : a rule touched every frame is compiled here and then run with <see cref="InkProgram.Run"/> </remarks>
+        /// <returns> the compiled program , it holds no state of its own </returns>
+        public InkProgram Compile(string expression) => new InkCompiler(this, expression).Compile();
+
+        /// <summary> Compile an expression and run it once </summary>
+        /// <returns> the result , a value type : nothing to release </returns>
+        public InkValue Evaluate(string expression)
         {
-            if (variableSlots.ContainsKey(name)) return;
+            if (string.IsNullOrWhiteSpace(expression)) return InkValue.Null;
 
-            variableSlots[name] = variables.Count;
-            variables.Add(value);
+            var compiler = InkCompiler.Acquire(this, expression);
+
+            try
+            {
+                return compiler.RunOnce();
+            }
+            finally
+            {
+                compiler.Release();
+            }
         }
 
-        /// <summary> Register a local function </summary>
+        /// <summary> Register a variable the script may read and assign </summary>
+        /// <remarks> Register every name before compiling : a program already built keeps the names it was built with </remarks>
         /// <param name="name"> the name used inside the expression </param>
-        /// <param name="function"> the function cell , it is kept by the table </param>
-        public void RegisterFunction(string name, InkFunction function)
-        {
-            if (functionSlots.ContainsKey(name)) return;
+        /// <param name="variable"> the cell , it is kept by the table and never copied </param>
+        public void RegisterVariable(string name, InkVariable variable) => variables.Add(name, variable);
 
-            functionSlots[name] = functions.Count;
-            functions.Add(function);
-        }
+        /// <summary> Register a host function the script may call </summary>
+        /// <remarks> Register every name before compiling : a program already built keeps the names it was built with </remarks>
+        /// <param name="name"> the name used inside the expression </param>
+        /// <param name="function"> the delegate , it reads the arguments and answers a value </param>
+        public void RegisterFunction(string name, Func<InkArgs, InkValue> function) => functions.Add(name, function);
 
-        internal bool TryGetVariable(string name, out int slot) => variableSlots.TryGetValue(name, out slot);
+        /// <summary> The cell registered under a name </summary>
+        /// <param name="name"> the name the script wrote </param>
+        /// <param name="variable"> the cell when it is registered </param>
+        internal bool TryGetVariable(string name, out InkVariable variable) => variables.TryGetValue(name, out variable);
+
+        /// <summary> The function registered under a name </summary>
+        /// <param name="name"> the name the script called </param>
+        /// <param name="function"> the function when it is registered </param>
+        internal bool TryGetFunction(string name, out Func<InkArgs, InkValue> function) => functions.TryGetValue(name, out function);
 
         /// <summary> The longest registered name that starts the text : <c>RR</c> reads as two <c>R</c> </summary>
-        internal bool TryFindPrefix(string text, out int slot, out int length)
+        /// <param name="text"> the name the lexer read </param>
+        /// <param name="variable"> the cell of the longest registered prefix </param>
+        /// <param name="length"> how many characters that prefix takes </param>
+        internal bool TryFindPrefix(string text, out InkVariable variable, out int length)
         {
-            slot   = -1;
-            length = 0;
+            variable = null;
+            length   = 0;
 
-            foreach (var pair in variableSlots)
+            foreach (var pair in variables)
             {
                 if (pair.Key.Length >= text.Length || pair.Key.Length <= length) continue;
                 if (!text.StartsWith(pair.Key, StringComparison.Ordinal)) continue;
 
-                slot   = pair.Value;
-                length = pair.Key.Length;
+                variable = pair.Value;
+                length   = pair.Key.Length;
             }
 
             return length > 0;
         }
-
-        internal bool TryGetFunction(string name, out InkFunction function, out int index)
-        {
-            if (functionSlots.TryGetValue(name, out index))
-            {
-                function = functions[index];
-
-                return true;
-            }
-
-            function = null;
-
-            return false;
-        }
-
-        internal InkValue VariableAt(int slot) => variables[slot];
-
-        /// <summary> A registered variable fires its getter when the name is resolved , exactly like 1.4 </summary>
-        internal void FireGetter(int slot)
-        {
-            var cell = variables[slot];
-
-            if (cell is { IsGetter: true }) cell.Getter(cell);
-        }
-
-        internal void NotifySetter(InkValue cell) => cell.Setter?.Invoke(cell);
-
-        internal InkValue CallFunction(int index, InkValue[] buffer, int count)
-        {
-            var args = new List<object>(count);
-
-            for (var i = 0 ; i < count ; i++) args.Add(buffer[i]);
-
-            var result = functions[index].FuncDelegate(args);
-
-            return result switch { InkValue value => value, null => null, _ => InkValue.GetObjectValue(result) };
-        }
-
-        /**************************************************  Helper  **************************************************/
-
-        /***************************************************  APIs  ***************************************************/
-
-        /// <summary> Evaluate an expression or simple scripts </summary>
-        /// <param name="expression"> the expression to Evaluate </param>
-        /// <returns> return the result object , will be replaced to a InkValue </returns>
-        public InkValue Evaluate(string expression)
-        {
-            if (string.IsNullOrWhiteSpace(expression)) return null;
-
-            return InkMachine.Run(this, Compile(expression));
-        }
-
-        /// <summary> Evaluate a script that may contain if / else , as 1.4 returned it </summary>
-        /// <param name="expression"> the script to evaluate </param>
-        /// <returns> the result , the caller reads it as an <see cref="InkValue"/> </returns>
-        public object Evaluate_IfStatement(string expression)
-        {
-            if (string.IsNullOrWhiteSpace(expression)) return null;
-
-            return InkMachine.Run(this, Compile(expression));
-        }
-
-        /// <summary> Drop the compiled programs and the pools of this thread </summary>
-        public void ClearCache()
-        {
-            programs.Clear();
-
-            var context = InkEvalContext.Current;
-
-            context.ValuePool.Clear();
-        }
-
-        /// <summary> Compile once per distinct source , then reuse the instructions </summary>
-        private InkProgram Compile(string expression)
-        {
-            if (programs.TryGetValue(expression, out var program)) return program;
-
-            program = new InkCompiler(this, expression).Compile();
-
-            if (programs.Count > 256) programs.Clear();
-
-            programs[expression] = program;
-
-            return program;
-        }
-
-
     }
 
 
-
-    /****************************************************  Value  *****************************************************/
-
-
-    /// <summary> The value of an expression : a pooled cell the caller owns and returns with <see cref="Release"/> </summary>
-    public partial class InkValue
+    ///  <summary> In UniInk , every valueType is Object , No Boxing! </summary>
+    public readonly struct InkValue
     {
-        /**************************************************  Fields  **************************************************/
-
-        /// <summary> The kind of the value </summary>
-        public TypeCode ValueType = TypeCode.Empty;
-
-        /// <summary> Integer value storage </summary>
-        public int ValueInt;
-
-        /// <summary> Float value storage </summary>
-        public float ValueFloat;
-
-        /// <summary> Double value storage </summary>
-        public double ValueDouble;
-
-        /// <summary> Boolean value storage </summary>
-        public bool ValueBool;
-
-        /// <summary> Char value storage </summary>
-        public char ValueChar;
-
-        /// <summary> String value storage </summary>
-        public string ValueString;
-
-        /// <summary> Object reference storage </summary>
-        public object ValueObject;
-
-        /// <summary> Indicates if this value is a getter </summary>
-        public bool IsGetter;
-
-        /// <summary> Getter action for this value </summary>
-        public Action<InkValue> Getter;
-
-        /// <summary> Setter action for this value </summary>
-        public Action<InkValue> Setter;
-
-        /// <summary> How many cells were given back , a diagnostic counter the tests print </summary>
-        public static long ReleaseTime;
-
-#if DEBUG
-        /// <summary> The cell is back in the pool : leasing it again before a release is a bug </summary>
-        private bool released;
-#endif
-
-        /***************************************************  Pool  ***************************************************/
-
-        /// <summary> Take an empty cell from the pool of this thread </summary>
-        public static InkValue Get()
+        private InkValue(TypeCode type, long bits, object reference)
         {
-            var value = InkEvalContext.Current.TakeValue();
-
-            value.Reset();
-
-            return value;
-        }
-
-        /// <summary> Give the cell back : a double release is a bug and is reported in debug builds </summary>
-        public static void Release(InkValue value)
-        {
-            if (value is null) return;
-
-            value.ReleaseSelf();
-        }
-
-        internal void ReleaseSelf()
-        {
-#if DEBUG
-            if (released) throw new InvalidOperationException("the InkValue was already released : the pool would hand it out twice");
-#endif
-
-            ReleaseTime++;
-
-#if DEBUG
-            released = true;
-#endif
-
-            Getter      = null;
-            Setter      = null;
-            IsGetter    = false;
-            ValueType   = TypeCode.Empty;
-            ValueObject = null;
-            ValueString = null;
-
-            InkEvalContext.Current.ReturnValue(this);
-        }
-
-        internal void Reset()
-        {
-#if DEBUG
-            released = false;
-#endif
+            this.ValueType = type;
+            this.bits      = bits;
+            this.reference = reference;
         }
 
         /*************************************************  Factory  **************************************************/
 
-        /// <summary> Creates an InkValue containing an integer value </summary>
-        /// <param name="value">The integer value to store</param>
-        /// <returns>An InkValue instance containing the integer</returns>
-        public static InkValue GetIntValue(int value) => Fill(Get(), TypeCode.Int32, value);
+        /// <summary> The null of the language : a value of no kind </summary>
+        public static InkValue Null => default;
 
-        /// <summary> Creates an InkValue containing a float value </summary>
-        /// <param name="value">The float value to store</param>
-        /// <returns>An InkValue instance containing the float</returns>
-        public static InkValue GetFloatValue(float value) => Fill(Get(), TypeCode.Single, 0, value);
+        /// <summary> A value holding an int </summary>
+        public static InkValue Int(int value) => new(TypeCode.Int32, value, null);
 
-        /// <summary> Creates an InkValue containing a double value </summary>
-        /// <param name="value">The double value to store</param>
-        /// <returns>An InkValue instance containing the double</returns>
-        public static InkValue GetDoubleValue(double value) => Fill(Get(), TypeCode.Double, 0, 0, value);
+        /// <summary> A value holding a float , kept exact by the double round trip </summary>
+        public static InkValue Float(float value) => new(TypeCode.Single, BitConverter.DoubleToInt64Bits(value), null);
 
-        /// <summary> Creates an InkValue containing a boolean value </summary>
-        /// <param name="value">The boolean value to store</param>
-        /// <returns>An InkValue instance containing the boolean</returns>
-        public static InkValue GetBoolValue(bool value) => Fill(Get(), TypeCode.Boolean, 0, 0, 0, value);
+        /// <summary> A value holding a double </summary>
+        public static InkValue Double(double value) => new(TypeCode.Double, BitConverter.DoubleToInt64Bits(value), null);
 
-        /// <summary> Creates an InkValue containing a char value </summary>
-        /// <param name="value">The char value to store</param>
-        /// <returns>An InkValue instance containing the char</returns>
-        public static InkValue GetCharValue(char value) => Fill(Get(), TypeCode.Char, 0, 0, 0, false, value);
+        /// <summary> A value holding a bool </summary>
+        public static InkValue Bool(bool value) => new(TypeCode.Boolean, value ? 1 : 0, null);
 
-        /// <summary> Creates an InkValue containing a string value </summary>
-        /// <param name="value">The string to store</param>
-        /// <returns>An InkValue instance containing the string</returns>
-        public static InkValue GetString(string value) => Fill(Get(), TypeCode.String, 0, 0, 0, false, '\0', value);
+        /// <summary> A value holding a char </summary>
+        public static InkValue Char(char value) => new(TypeCode.Char, value, null);
 
-        /// <summary> Creates an InkValue containing an object reference </summary>
-        /// <param name="value">The object to store</param>
-        /// <returns>An InkValue instance containing the object</returns>
-        public static InkValue GetObjectValue(object value) => Fill(Get(), TypeCode.Object, 0, 0, 0, false, '\0', null, value);
+        /// <summary> A value holding a string </summary>
+        public static InkValue Text(string value) => new(TypeCode.String, 0, value);
 
-        private static InkValue Fill(InkValue value,             TypeCode type,             int    intValue    = 0,    float  floatValue  = 0, double doubleValue = 0,
-                                     bool     boolValue = false, char     charValue = '\0', string stringValue = null, object objectValue = null
-            )
-        {
-            value.ValueType   = type;
-            value.ValueInt    = intValue;
-            value.ValueFloat  = floatValue;
-            value.ValueDouble = doubleValue;
-            value.ValueBool   = boolValue;
-            value.ValueChar   = charValue;
-            value.ValueString = stringValue;
-            value.ValueObject = objectValue;
+        /// <summary> A value holding any host object , handed back untouched by <see cref="GetResult_Object"/> </summary>
+        public static InkValue Obj(object value) => new(TypeCode.Object, 0, value);
 
-            return value;
-        }
+        /// <summary> A host object as a value , the shape a lambda parameter arrives in </summary>
+        /// <param name="argument"> the object the host passed </param>
+        public static InkValue FromHost(object argument) =>
+            argument switch
+            {
+                InkValue value => value //
+               ,
+                int number => Int(number) //
+               ,
+                bool flag => Bool(flag) //
+               ,
+                double real => Double(real) //
+               ,
+                float single => Float(single) //
+               ,
+                char letter => Char(letter), string text => Text(text), null => Null, _ => Obj(argument) //
+            };
 
-        /*********************************************  Getter / Setter  **********************************************/
+        /**************************************************  Fields  **************************************************/
 
-        /// <summary> Sets a getter action for the InkValue </summary>
-        /// <param name="value">The InkValue to modify</param>
-        /// <param name="getter">The getter action to set</param>
-        /// <returns>The modified InkValue</returns>
-        public static InkValue SetGetter(InkValue value, Action<InkValue> getter)
-        {
-            value.IsGetter = true;
-            value.Getter   = getter;
+        /// <summary> What the value holds , the tag every read is checked against </summary>
+        public TypeCode ValueType { get; }
 
-            return value;
-        }
+        /// <summary> int , char , bool , or the bits of a float / double , so one field carries every scalar </summary>
+        private readonly long bits;
 
-        /// <summary> Sets a setter action for the InkValue </summary>
-        /// <remarks> The action runs after every assignment to the value ( <c>a = 3</c> ) ,
-        /// so the owner of a registered variable can mirror the new value </remarks>
-        /// <param name="value">The InkValue to modify</param>
-        /// <param name="setter">The setter action to set</param>
-        /// <returns>The modified InkValue</returns>
-        public static InkValue SetSetter(InkValue value, Action<InkValue> setter)
-        {
-            value.Setter = setter;
+        /// <summary> string or object , the kinds that do not fit in <see cref="bits"/> , null for the scalars </summary>
+        private readonly object reference;
 
-            return value;
-        }
+        /**************************************************  APIs  ****************************************************/
 
-        /*************************************************  Results  **************************************************/
+        /// <summary> True for the null of the language </summary>
+        public bool IsNull => ValueType is TypeCode.Empty;
 
-        /// <summary> Read an int and give the cell back </summary>
-        public int GetResult_Int()
-        {
-            if (ValueType != TypeCode.Int32) throw new InkSyntaxException($"the value type is not [TypeCode.Int32] , it is [TypeCode.{ValueType}]");
+        /// <summary> The int , 0 when the value holds another kind </summary>
+        public int ValueInt => ValueType is TypeCode.Int32 ? (int)bits : 0;
 
-            var result = ValueInt;
-            Release(this);
+        /// <summary> The float , 0 when the value holds another kind </summary>
+        public float ValueFloat => ValueType is TypeCode.Single ? (float)BitConverter.Int64BitsToDouble(bits) : 0;
 
-            return result;
-        }
+        /// <summary> The double , 0 when the value holds another kind </summary>
+        public double ValueDouble => ValueType is TypeCode.Double ? BitConverter.Int64BitsToDouble(bits) : 0;
 
-        /// <summary> Get the result as a float and auto release the value </summary>
-        public float GetResult_Float()
-        {
-            if (ValueType != TypeCode.Single) throw new InkSyntaxException($"the value type is not [TypeCode.Single] , it is [TypeCode.{ValueType}]");
+        /// <summary> The bool , false when the value holds another kind </summary>
+        public bool ValueBool => ValueType is TypeCode.Boolean && bits != 0;
 
-            var result = ValueFloat;
-            Release(this);
+        /// <summary> The char , the zero char when the value holds another kind </summary>
+        public char ValueChar => ValueType is TypeCode.Char ? (char)bits : '\0';
 
-            return result;
-        }
+        /// <summary> The string , null when the value holds another kind </summary>
+        public string ValueString => reference as string;
 
-        /// <summary> Get the result as a double and auto release the value </summary>
-        public double GetResult_Double()
-        {
-            if (ValueType != TypeCode.Double) throw new InkSyntaxException($"the value type is not [TypeCode.Double] , it is [TypeCode.{ValueType}]");
+        /// <summary> The object , null when the value holds another kind </summary>
+        public object ValueObject => reference;
 
-            var result = ValueDouble;
-            Release(this);
+        /// <summary> The value as a number , the four numeric kinds only </summary>
+        /// <exception cref="InkSyntaxException"> the value is not a number </exception>
+        public double Number => ValueType switch { TypeCode.Int32 => (int)bits, TypeCode.Char => (char)bits, TypeCode.Single => BitConverter.Int64BitsToDouble(bits), TypeCode.Double => BitConverter.Int64BitsToDouble(bits), _ => throw new InkSyntaxException($"the value type is not a number , it is [TypeCode.{ValueType}]") };
 
-            return result;
-        }
+        /// <summary> The value as an int </summary>
+        /// <exception cref="InkSyntaxException"> the value holds another kind </exception>
+        public int GetResult_Int() => ValueType is TypeCode.Int32 ? (int)bits : throw Mismatch(TypeCode.Int32);
 
-        /// <summary> Get the result as a bool and auto release the value </summary>
-        public bool GetResult_Bool()
-        {
-            if (ValueType != TypeCode.Boolean) throw new InkSyntaxException($"the value type is not [TypeCode.Boolean] , it is [TypeCode.{ValueType}]");
+        /// <summary> The value as a float </summary>
+        /// <exception cref="InkSyntaxException"> the value holds another kind </exception>
+        public float GetResult_Float() => ValueType is TypeCode.Single ? (float)BitConverter.Int64BitsToDouble(bits) : throw Mismatch(TypeCode.Single);
 
-            var result = ValueBool;
-            Release(this);
+        /// <summary> The value as a double </summary>
+        /// <exception cref="InkSyntaxException"> the value holds another kind </exception>
+        public double GetResult_Double() => ValueType is TypeCode.Double ? BitConverter.Int64BitsToDouble(bits) : throw Mismatch(TypeCode.Double);
 
-            return result;
-        }
+        /// <summary> The value as a bool </summary>
+        /// <exception cref="InkSyntaxException"> the value holds another kind </exception>
+        public bool GetResult_Bool() => ValueType is TypeCode.Boolean ? bits != 0 : throw Mismatch(TypeCode.Boolean);
 
-        /// <summary> Get the result as a char and auto release the value </summary>
-        public char GetResult_Char()
-        {
-            if (ValueType != TypeCode.Char) throw new InkSyntaxException($"the value type is not [TypeCode.Char] , it is [TypeCode.{ValueType}]");
+        /// <summary> The value as a char </summary>
+        /// <exception cref="InkSyntaxException"> the value holds another kind </exception>
+        public char GetResult_Char() => ValueType is TypeCode.Char ? (char)bits : throw Mismatch(TypeCode.Char);
 
-            var result = ValueChar;
-            Release(this);
+        /// <summary> The value as a string </summary>
+        /// <exception cref="InkSyntaxException"> the value holds another kind </exception>
+        public string GetResult_String() => ValueType is TypeCode.String ? reference as string : throw Mismatch(TypeCode.String);
 
-            return result;
-        }
+        /// <summary> The value as the host object it carries </summary>
+        /// <exception cref="InkSyntaxException"> the value holds another kind </exception>
+        public object GetResult_Object() => ValueType is TypeCode.Object ? reference : throw Mismatch(TypeCode.Object);
 
-        /// <summary> Get the result as a string and auto release the value </summary>
-        public string GetResult_String()
-        {
-            if (ValueType != TypeCode.String) throw new InkSyntaxException($"the value type is not [TypeCode.String] , it is [TypeCode.{ValueType}]");
+        /// <summary> The error a typed read raises , naming what was asked for and what the value holds </summary>
+        /// <param name="expected"> the kind the caller wanted </param>
+        private InkSyntaxException Mismatch(TypeCode expected) => new($"the value type is not [TypeCode.{expected}] , it is [TypeCode.{ValueType}]");
 
-            var result = ValueString;
-            Release(this);
-
-            return result;
-        }
-
-        /// <summary> Get the result as an object and auto release the value </summary>
-        public object GetResult_Object()
-        {
-            if (ValueType != TypeCode.Object) throw new InkSyntaxException($"the value type is not [TypeCode.Object] , it is [TypeCode.{ValueType}]");
-
-            var result = ValueObject;
-            Release(this);
-
-            return result;
-        }
+        /// <summary> The value as text , the shape the <c>+</c> of two strings would give </summary>
+        public override string ToString() =>
+            ValueType switch
+            {
+                TypeCode.Int32 => ((int)bits).ToString() //
+               ,
+                TypeCode.Single => ((float)BitConverter.Int64BitsToDouble(bits)).ToString() //
+               ,
+                TypeCode.Double => BitConverter.Int64BitsToDouble(bits).ToString() //
+               ,
+                TypeCode.Char => ((char)bits).ToString() //
+               ,
+                TypeCode.Boolean => (bits != 0).ToString() //
+               ,
+                _ => reference?.ToString() ?? "null"
+            };
     }
 
 
-    /***************************************************  Function  ***************************************************/
-
-
-    /// <summary> UniInk Function : Custom your own Function! </summary>
-    public sealed class InkFunction
+    /// <summary> InkVariable : the one mutable cell the script reads and writes </summary>
+    public sealed class InkVariable
     {
-        /// <summary> The function delegate that will be invoked </summary>
-        public readonly Func<List<object>, object> FuncDelegate;
+        /// <summary> An empty cell , value null </summary>
+        public InkVariable() { }
 
-        /// <summary> UniInk Function : Custom your own Function! </summary>
-        public InkFunction(Func<List<object>, object> func) => FuncDelegate = func;
+        /// <summary> A cell that starts at a value </summary>
+        public InkVariable(InkValue value) => Value = value;
+
+        /// <summary> The current value , what a read answers when there is no <see cref="OnRead"/> </summary>
+        public InkValue Value;
+
+        /// <summary> Runs on every read of the name and answers the value that read sees </summary>
+        public Func<InkVariable, InkValue> OnRead;
+
+        /// <summary> Runs after every assignment , with the value that was written </summary>
+        public Action<InkValue> OnWrite;
+
+        /// <summary> Read the cell , letting the getter refresh it first </summary>
+        public InkValue Read() => OnRead is null ? Value : Value = OnRead(this);
+
+        /// <summary> Write the cell , then let the setter mirror it </summary>
+        public void Write(InkValue value)
+        {
+            Value = value;
+
+            OnWrite?.Invoke(value);
+        }
+
+        /// <summary> A cell that starts at an int </summary>
+        public static implicit operator InkVariable(int value) => new(InkValue.Int(value));
+
+        /// <summary> A cell that starts at a float </summary>
+        public static implicit operator InkVariable(float value) => new(InkValue.Float(value));
+
+        /// <summary> A cell that starts at a double </summary>
+        public static implicit operator InkVariable(double value) => new(InkValue.Double(value));
+
+        /// <summary> A cell that starts at a bool </summary>
+        public static implicit operator InkVariable(bool value) => new(InkValue.Bool(value));
+
+        /// <summary> A cell that starts at a char </summary>
+        public static implicit operator InkVariable(char value) => new(InkValue.Char(value));
+
+        /// <summary> A cell that starts at a string </summary>
+        public static implicit operator InkVariable(string value) => new(InkValue.Text(value));
+
+        /// <summary> A cell that starts at a value </summary>
+        public static implicit operator InkVariable(InkValue value) => new(value);
     }
 
 
-    /***************************************************  Context  ****************************************************/
-
-
-    /// <summary> The pools and the frames of one thread </summary>
-    public sealed class InkEvalContext
+    /// <summary> Using for InkFuction : the error the script raises when it cannot run </summary>
+    public readonly struct InkArgs
     {
-        [ThreadStatic]
-        private static InkEvalContext current;
+        private readonly InkValue[] values;
+        private readonly int        start;
 
-        /// <summary> UniInk evaluation context : the pools of the calling thread and the state of the running evaluation </summary>
-        /// <remarks>
-        /// One context exists per thread ( created lazily ) , so several UniInk instances can be evaluated on different
-        /// threads . A context keeps a stack of frames , so a registered function may call Evaluate again ( reentrancy )
-        /// without releasing the temp objects of the outer call .
-        /// An evaluation never mutates the UniInk instance itself , so one instance can also be shared by several threads ,
-        /// as long as no function / variable is registered while an evaluation is running .
-        /// </remarks>
-        public static InkEvalContext Current => current ??= new InkEvalContext();
-
-        /// <summary> The cells available on this thread , the tests lease it to prove there are no duplicates </summary>
-        public readonly Queue<InkValue> ValuePool = new(128);
-
-        private readonly List<InkValue> leased = new(128);
-
-        internal InkValue TakeValue()
+        internal InkArgs(InkValue[] values, int start)
         {
-            if (ValuePool.Count > 0) return ValuePool.Dequeue();
+            this.values = values;
+            this.start  = start;
+        }
 
-            var value = new InkValue();
-            leased.Add(value);
+        /// <summary> The argument at an index , whatever kind it holds </summary>
+        public InkValue this[int index] => values[start + index];
+
+        /// <summary> The argument as an int </summary>
+        public int Int(int index) => At(index, TypeCode.Int32).ValueInt;
+
+        /// <summary> The argument as a float </summary>
+        public float Float(int index) => At(index, TypeCode.Single).ValueFloat;
+
+        /// <summary> The argument as a double </summary>
+        public double Double(int index) => At(index, TypeCode.Double).ValueDouble;
+
+        /// <summary> The argument as a bool </summary>
+        public bool Bool(int index) => At(index, TypeCode.Boolean).ValueBool;
+
+        /// <summary> The argument as a char </summary>
+        public char Char(int index) => At(index, TypeCode.Char).ValueChar;
+
+        /// <summary> The argument as a string </summary>
+        public string Text(int index) => At(index, TypeCode.String).ValueString;
+
+        /// <summary> The argument as the host object it carries </summary>
+        public object Object(int index) => At(index, TypeCode.Object).ValueObject;
+
+        private InkValue At(int index, TypeCode expected)
+        {
+            var value = values[start + index];
+
+            if (value.ValueType != expected)
+            {
+                throw new InkSyntaxException($"argument {index} is [TypeCode.{value.ValueType}] , the host asked for [TypeCode.{expected}]");
+            }
 
             return value;
         }
-
-        internal void ReturnValue(InkValue value) => ValuePool.Enqueue(value);
     }
-
-
-    /**************************************************  Exception  ***************************************************/
 
 
     /// <summary> InkSyntaxException throw when the syntax is wrong  </summary>
@@ -583,19 +431,7 @@
         {
             Position   = position;
             Expression = expression;
-
-            if (expression is not null && position >= 0)
-            {
-                Data["caret"] = new string(' ', Math.Max(0, position)) + "^";
-            }
         }
-
-        /// <summary> Constructor </summary>
-        /// <param name="message"> the exception message </param>
-        public InkSyntaxException(string message) : this(message, -1, null) { }
-
-        /// <summary> Attach the position and the source after the fact , as 1.4 did </summary>
-        public InkSyntaxException WithLocation(int position, string expression) => new(Message, position, expression);
 
         /// <summary> The zero based character index in the expression , -1 when unknown </summary>
         public int Position { get; }
@@ -606,198 +442,57 @@
         /// <summary> Override ToString Method </summary>
         public override string ToString()
         {
-            if (Expression is null || Position < 0) return Message;
-
-            return $"{Message} at {Position} in \"{Expression}\"\n{new string(' ', Position)}^";
+            return Expression is null || Position < 0 ? Message : $"{Message} at {Position} in \"{Expression}\"\n{new string(' ', Position)}^";
         }
     }
-
-
-    /*************************************************  Instructions  *************************************************/
 
 
     /// <summary> The instructions , one byte each : the machine switches on it </summary>
     internal enum InkCode : byte
     {
-        /// <summary> push the int in <see cref="InkOp.A"/> </summary>
-        PushInt
-
-       ,
-
-        /// <summary> push the float in <see cref="InkOp.Number"/> </summary>
-        PushFloat
-
-       ,
-
-        /// <summary> push the double in <see cref="InkOp.Number"/> </summary>
-        PushDouble
-
-       ,
-
-        /// <summary> push the bool in <see cref="InkOp.A"/> ( 0 or 1 ) </summary>
-        PushBool
-
-       ,
-
-        /// <summary> push the char in <see cref="InkOp.A"/> </summary>
-        PushChar
-
-       ,
-
-        /// <summary> push the string or object in <see cref="InkOp">the constant pool</see> at <see cref="InkOp.A"/> </summary>
-        PushConst
-
-       ,
-
-        /// <summary> push an empty value , the result of "null" </summary>
-        PushNull
-
-       ,
-
-        /// <summary> push slot <see cref="InkOp.A"/> : the frame when <see cref="InkOp.B"/> is 1 , a registered variable otherwise </summary>
-        LoadVariable
-
-       ,
-
-        /// <summary> pop into slot <see cref="InkOp.A"/> , same flag in <see cref="InkOp.B"/> </summary>
-        StoreVariable
-
-       ,
-
-        /// <summary> call function <see cref="InkOp.A"/> with <see cref="InkOp.B"/> arguments </summary>
-        CallFunction
-
-       ,
-
-        /// <summary> pop two , apply <see cref="InkBinary"/> <see cref="InkOp.A"/> and push the result </summary>
-        Binary
-
-       ,
-
-        /// <summary> negate the value on the top </summary>
-        Negate
-
-       ,
-
-        /// <summary> flip the truth of the value on the top </summary>
-        Not
-
-       ,
-
-        /// <summary> pop the condition and jump to <see cref="InkOp.A"/> when it is false </summary>
-        JumpIfFalse
-
-       ,
-
-        /// <summary> jump to <see cref="InkOp.A"/> </summary>
-        Jump
-
-       ,
-
-        /// <summary> pop and forget , a statement that is not the result of the script </summary>
-        Drop
-
-       ,
-
-        /// <summary> push the lambda whose body is the program in <see cref="InkOp.Constant"/> </summary>
-        PushLambda
-
-       ,
-
-        /// <summary> hand the value on the top back to the caller </summary>
-        Return
+        PushInt,       // the int in A
+        PushFloat,     // the float in Number
+        PushDouble,    // the double in Number
+        PushBool,      // 0 or 1 in A
+        PushChar,      // the char in A
+        PushConst,     // the string at index A of the constants
+        PushNull,      // the null of the language
+        LoadVariable,  // the local slot in A , or the cell in Constant
+        StoreVariable, // pop into the local slot in A , or into the cell in Constant
+        CallFunction,  // the host function in Constant , B arguments
+        Binary,        // pop two , apply the InkBinary in A
+        Negate,        // negate the top
+        Not,           // flip the truth of the top
+        JumpIfFalse,   // pop the condition , jump to A when it is false
+        Jump,          // jump to A
+        Drop,          // pop and forget
+        PushLambda,    // push the predicate of the body in Constant
+        Return         // hand the top back to the caller
     }
 
 
     /// <summary> The binary operators , the byte an <see cref="InkCode.Binary"/> carries </summary>
     internal enum InkBinary : byte
     {
-        /// <summary> + </summary>
-        Add
-
-       ,
-
-        /// <summary> - </summary>
-        Subtract
-
-       ,
-
-        /// <summary> * </summary>
-        Multiply
-
-       ,
-
-        /// <summary> / </summary>
-        Divide
-
-       ,
-
-        /// <summary> % </summary>
-        Modulo
-
-       ,
-
-        /// <summary> &lt; </summary>
-        Less
-
-       ,
-
-        /// <summary> &lt;= </summary>
-        LessEq
-
-       ,
-
-        /// <summary> &gt; </summary>
-        Greater
-
-       ,
-
-        /// <summary> &gt;= </summary>
-        GreaterEq
-
-       ,
-
-        /// <summary> == </summary>
-        Equal
-
-       ,
-
-        /// <summary> != </summary>
-        NotEqual
-
-       ,
-
-        /// <summary> &amp;&amp; </summary>
-        And
-
-       ,
-
-        /// <summary> || </summary>
-        Or
+        Add,       // +
+        Subtract,  // -
+        Multiply,  // *
+        Divide,    // /
+        Modulo,    // %
+        Less,      // <
+        LessEq,    // <=
+        Greater,   // >
+        GreaterEq, // >=
+        Equal,     // ==
+        NotEqual,  // !=
+        And,       // &&
+        Or         // ||
     }
 
 
     /// <summary> One instruction : the opcode , two small operands and the payload one kind of instruction needs </summary>
     internal readonly struct InkOp
     {
-        /// <summary> what to do </summary>
-        public readonly InkCode Code;
-
-        /// <summary> the first operand : a slot , a constant index , a function index , a jump target </summary>
-        public readonly int A;
-
-        /// <summary> the second operand : the frame flag of a load , the argument count of a call </summary>
-        public readonly int B;
-
-        /// <summary> The zero based character index in the expression , -1 when unknown </summary>
-        public readonly int Position;
-
-        /// <summary> the payload : a lambda body , a constant that does not fit in <see cref="Number"/> </summary>
-        public readonly object Constant;
-
-        /// <summary> the payload of the numeric pushes </summary>
-        public readonly double Number;
-
         public InkOp(InkCode code, int a = 0, int b = 0, object constant = null, double number = 0, int position = -1)
         {
             Code     = code;
@@ -807,51 +502,80 @@
             Number   = number;
             Position = position;
         }
+
+        /// <summary> what to do </summary>
+        public readonly InkCode Code;
+
+        /// <summary> the first operand : a local slot , a constant index , a jump target </summary>
+        public readonly int A;
+
+        /// <summary> the second operand : the frame flag of a load , the argument count of a call </summary>
+        public readonly int B;
+
+        /// <summary> The zero based character index in the expression , -1 when unknown </summary>
+        public readonly int Position;
+
+        /// <summary> the payload : a variable cell , a host function , a lambda body , a constant too large for <see cref="Number"/> </summary>
+        public readonly object Constant;
+
+        /// <summary> the payload of the numeric pushes </summary>
+        public readonly double Number;
     }
 
 
     /// <summary> A compiled script : instructions , the constants and how many local slots the frame needs </summary>
-    internal sealed class InkProgram
+    public sealed class InkProgram
     {
         /// <summary> the instructions , executed front to back </summary>
-        public readonly InkOp[] Code;
-
-        /// <summary> the local names , in slot order , kept for the diagnostics </summary>
-        public readonly string[] VariableNames;
+        internal readonly InkOp[] Code;
 
         /// <summary> the strings and lambdas the instructions point at </summary>
-        public readonly object[] Constants;
+        internal readonly object[] Constants;
 
         /// <summary> the source the program was compiled from , for the error messages </summary>
         public readonly string Source;
 
-        /// <summary> the registered variables that carry a getter : they fire once per run , before the first instruction </summary>
-        public readonly int[] GetterSlots;
-
         /// <summary> How many slots the frame needs , the locals of the script </summary>
-        public readonly int LocalCount;
+        internal readonly int LocalCount;
 
         /// <summary> How deep the value stack can get </summary>
-        public readonly int MaxDepth;
+        internal readonly int MaxDepth;
 
-        public InkProgram(InkOp[] code,        int localCount, string[] variableNames, object[] constants, string source,
-                          int[]   getterSlots, int maxDepth
-            )
+        internal Predicate<object> Lambda;
+
+        internal InkProgram(InkOp[] code, int localCount, object[] constants, string source, int maxDepth)
         {
-            Code          = code;
-            LocalCount    = localCount;
-            VariableNames = variableNames;
-            Constants     = constants;
-            Source        = source;
-            GetterSlots   = getterSlots;
-            MaxDepth      = maxDepth;
+            Code       = code;
+            LocalCount = localCount;
+            Constants  = constants;
+            Source     = source;
+            MaxDepth   = maxDepth;
         }
+
+        /// <summary> Run the program and answer its result </summary>
+        /// <returns> the value the script answers , <see cref="InkValue.Null"/> when it answers nothing </returns>
+        public InkValue Run() => InkMachine.Run(this, null);
     }
 
 
-    /****************************************************  Lexer  *****************************************************/
-
-    internal enum InkToken : byte { End, Number, Char, String, Identifier, Operator, LeftParen, RightParen, LeftBrace, RightBrace, Comma, Semicolon, Assign, Lambda }
+    /// <summary> What a lexeme is , the machine never sees one , the compiler consumes them while it reads </summary>
+    internal enum InkToken : byte
+    {
+        End,
+        Number,
+        Char,
+        String,
+        Identifier,
+        Operator,
+        LeftParen,
+        RightParen,
+        LeftBrace,
+        RightBrace,
+        Comma,
+        Semicolon,
+        Assign,
+        Lambda
+    }
 
 
     internal readonly struct InkLexeme
@@ -860,9 +584,11 @@
         public readonly InkBinary Binary;
         public readonly int       Start;
         public readonly int       Length;
-        public readonly object    Value;
 
-        public InkLexeme(InkToken token, int start, int length, object value = null, InkBinary binary = InkBinary.Add)
+        /// <summary> the literal of a number , a char , a string , or the text of a name </summary>
+        public readonly InkValue Value;
+
+        public InkLexeme(InkToken token, int start, int length, InkValue value = default, InkBinary binary = InkBinary.Add)
         {
             Token  = token;
             Start  = start;
@@ -873,266 +599,66 @@
     }
 
 
-    /// <summary> Reads the source in place . A name becomes a string only when a dictionary has to be asked </summary>
-    /// <summary> Reads the source left to right , in place : no token list is built , the substrings are slices </summary>
-    internal sealed class InkLexer
+    /// <summary> Interns the names a script uses , so a repeated evaluation builds no string of its own </summary>
+    internal static class InkNames
     {
-        /// <summary> the whole script , the lexemes keep indices into it </summary>
-        private readonly string source;
+        [ThreadStatic]
+        private static Dictionary<int, List<string>> buckets;
 
-        /// <summary> the next character to read </summary>
-        private int position;
+        /// <summary> how many names are remembered before the table starts over </summary>
+        private const int LIMIT = 512;
 
-        public InkLexer(string source) => this.source = source;
+        private static int count;
 
-        /// <summary> Step back so the tail of a long name is read again , as 1.4 matched names by prefix </summary>
-        public void Rewind(int newPosition) => position = newPosition;
-
-        /// <summary> Step over whitespace and comments : they carry no token , so nothing has to strip them first </summary>
-        private void SkipBlank()
+        /// <summary> The text of a range of the source , shared with every other script that uses the same name </summary>
+        /// <param name="source"> the script being read </param>
+        /// <param name="start"> where the name starts </param>
+        /// <param name="length"> how many characters it takes </param>
+        public static string Intern(string source, int start, int length)
         {
-            while (position < source.Length)
-            {
-                var c = source[position];
+            var hash  = HashOf(source, start, length);
+            var table = buckets ??= new Dictionary<int, List<string>>(64);
 
-                if (char.IsWhiteSpace(c))
+            if (table.TryGetValue(hash, out var bucket))
+            {
+                foreach (var candidate in bucket)
                 {
-                    position++;
-
-                    continue;
+                    if (candidate.Length == length && string.CompareOrdinal(candidate, 0, source, start, length) == 0) return candidate;
                 }
-
-                // a slash is a comment only when it doubled ; on its own it is the division operator
-                if (c == '/' && position + 1 < source.Length)
-                {
-                    if (source[position + 1] == '/')
-                    {
-                        position += 2;
-
-                        while (position < source.Length && source[position] != '\n') position++;
-
-                        continue;
-                    }
-
-                    if (source[position + 1] == '*')
-                    {
-                        position += 2;
-
-                        while (position + 1 < source.Length && !(source[position] == '*' && source[position + 1] == '/')) position++;
-
-                        position = Math.Min(position + 2, source.Length);
-
-                        continue;
-                    }
-                }
-
-                return;
             }
+            else
+            {
+                table[hash] = bucket = new List<string>(4);
+            }
+
+            var text = source.Substring(start, length);
+
+            bucket.Add(text);
+
+            if (++count > LIMIT)
+            {
+                table.Clear();
+                count = 0;
+            }
+
+            return text;
         }
 
-        /// <summary> The next lexeme , whitespace and the comments are skipped here </summary>
-        public InkLexeme Next()
+        private static int HashOf(string source, int start, int length)
         {
-            SkipBlank();
+            var hash = 17;
 
-            if (position >= source.Length) return new InkLexeme(InkToken.End, position, 0);
+            for (var i = start ; i < start + length ; i++) hash = unchecked(hash * 31 + source[i]);
 
-            var start = position;
-            var c     = source[position];
-
-            // a number starts with a digit : the sign is an operator , so "-1" is a negation of 1
-            if (char.IsDigit(c)) return ReadNumber();
-
-            if (c is '"' or '\'')
-            {
-                var isChar = c == '\'';
-                position++;
-
-                if (isChar) return ReadChar(start);
-
-                return ReadString(start);
-            }
-
-            // a name starts with a letter or an underscore , the digits may follow
-            if (char.IsLetter(c) || c == '_') return ReadIdentifier();
-
-            position++;
-
-            // the symbolic operators : the two character forms are matched first , so <= never reads as < then =
-            switch (c)
-            {
-                case '(' : return new InkLexeme(InkToken.LeftParen,  start, 1);
-                case ')' : return new InkLexeme(InkToken.RightParen, start, 1);
-                case '{' : return new InkLexeme(InkToken.LeftBrace,  start, 1);
-                case '}' : return new InkLexeme(InkToken.RightBrace, start, 1);
-                case ',' : return new InkLexeme(InkToken.Comma,      start, 1);
-                case ';' : return new InkLexeme(InkToken.Semicolon,  start, 1);
-                case '+' : return new InkLexeme(InkToken.Operator,   start, 1, binary : InkBinary.Add);
-                case '-' : return new InkLexeme(InkToken.Operator,   start, 1, binary : InkBinary.Subtract);
-                case '*' : return new InkLexeme(InkToken.Operator,   start, 1, binary : InkBinary.Multiply);
-                case '/' : return new InkLexeme(InkToken.Operator,   start, 1, binary : InkBinary.Divide);
-                case '%' : return new InkLexeme(InkToken.Operator,   start, 1, binary : InkBinary.Modulo);
-                case '=' :
-                    if (position < source.Length && source[position] == '=')
-                    {
-                        position++;
-
-                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.Equal);
-                    }
-
-                    if (position < source.Length && source[position] == '>')
-                    {
-                        position++;
-
-                        return new InkLexeme(InkToken.Lambda, start, 2);
-                    }
-
-                    return new InkLexeme(InkToken.Assign, start, 1);
-                case '!' :
-                    if (position < source.Length && source[position] == '=')
-                    {
-                        position++;
-
-                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.NotEqual);
-                    }
-
-                    return new InkLexeme(InkToken.Operator, start, 1, binary : InkBinary.Add, value : "!");
-                case '<' :
-                    if (position < source.Length && source[position] == '=')
-                    {
-                        position++;
-
-                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.LessEq);
-                    }
-
-                    return new InkLexeme(InkToken.Operator, start, 1, binary : InkBinary.Less);
-                case '>' :
-                    if (position < source.Length && source[position] == '=')
-                    {
-                        position++;
-
-                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.GreaterEq);
-                    }
-
-                    return new InkLexeme(InkToken.Operator, start, 1, binary : InkBinary.Greater);
-                case '&' :
-                    if (position < source.Length && source[position] == '&')
-                    {
-                        position++;
-
-                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.And);
-                    }
-
-                    throw new InkSyntaxException("'&&' expected", start, source);
-                case '|' :
-                    if (position < source.Length && source[position] == '|')
-                    {
-                        position++;
-
-                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.Or);
-                    }
-
-                    throw new InkSyntaxException("'||' expected", start, source);
-                default : throw new InkSyntaxException($"unexpected character '{c}'", start, source);
-            }
-        }
-
-        /// <summary> Read a number : the integer digits , an optional fraction and the f / d suffix 1.4 accepted </summary>
-        private InkLexeme ReadNumber()
-        {
-            var start = position;
-
-            while (position < source.Length && (uint)(source[position] - '0') <= 9) position++;
-
-            // the dot only belongs to the number when a digit follows , so "1.f" stays a number and "1.Max" does not
-
-            var isReal = false;
-
-            if (position < source.Length && source[position] == '.' && position + 1 < source.Length && (uint)(source[position + 1] - '0') <= 9)
-            {
-                isReal = true;
-                position++;
-
-                while (position < source.Length && (uint)(source[position] - '0') <= 9) position++;
-            }
-
-            var digits = position - start;
-
-            if (isReal || (position < source.Length && source[position] is 'f' or 'F' or 'd' or 'D'))
-            {
-                var suffix = position < source.Length && (source[position] is 'f' or 'F' or 'd' or 'D') ? source[position] : '\0';
-
-                if (suffix != '\0') position++;
-
-                var text = source.Substring(start, digits);
-
-                if (suffix is 'f' or 'F') return new InkLexeme(InkToken.Number, start, position - start, float.Parse(text, System.Globalization.CultureInfo.InvariantCulture));
-
-                return new InkLexeme(InkToken.Number, start, position - start, double.Parse(text, System.Globalization.CultureInfo.InvariantCulture));
-            }
-
-            return new InkLexeme(InkToken.Number, start, position - start, int.Parse(source.Substring(start, digits), System.Globalization.CultureInfo.InvariantCulture));
-        }
-
-        /// <summary> Read 'x' , with the escapes 1.4 understood ; the value goes into the lexeme </summary>
-        private InkLexeme ReadChar(int start)
-        {
-            var value = source[position];
-            position++;
-
-            if (value == '\\' && position < source.Length)
-            {
-                value = source[position] switch { 'n' => '\n', 't' => '\t', 'r' => '\r', '0' => '\0', var other => other };
-
-                position++;
-            }
-
-            if (position < source.Length && source[position] == '\'') position++;
-
-            return new InkLexeme(InkToken.Char, start, position - start, value);
-        }
-
-        /// <summary> Read "text" : only a string literal allocates here , and only once per compile </summary>
-        private InkLexeme ReadString(int start)
-        {
-            var builder = new System.Text.StringBuilder();
-
-            while (position < source.Length && source[position] != '"')
-            {
-                if (source[position] == '\\' && position + 1 < source.Length)
-                {
-                    position++;
-                    builder.Append(source[position] switch { 'n' => '\n', 't' => '\t', 'r' => '\r', var other => other });
-                    position++;
-
-                    continue;
-                }
-
-                builder.Append(source[position]);
-                position++;
-            }
-
-            if (position < source.Length) position++;
-
-            return new InkLexeme(InkToken.String, start, position - start, builder.ToString());
-        }
-
-        /// <summary> Read a name : a letter or an underscore first , then letters , digits and underscores </summary>
-        private InkLexeme ReadIdentifier()
-        {
-            var start = position;
-
-            while (position < source.Length && (char.IsLetterOrDigit(source[position]) || source[position] == '_')) position++;
-
-            return new InkLexeme(InkToken.Identifier, start, position - start, source.Substring(start, position - start));
+            return hash;
         }
     }
 
 
-    /***************************************************  Compiler  ***************************************************/
-
-
-    /// <summary> Reads the source once and writes the instructions : precedence is decided while it reads </summary>
+    /// <summary>
+    /// Reads the source once and writes the instructions as it goes : a Pratt parser , so the precedence is decided
+    /// while it reads . Scanning is the <c>scanner</c> field plus the readers below , over the same source .
+    /// </summary>
     internal sealed class InkCompiler
     {
         private const int P_OR    = 1;
@@ -1143,15 +669,37 @@
         private const int P_MUL   = 6;
         private const int P_UNARY = 7;
 
-        private readonly UniInk       ink;
-        private readonly string       source;
-        private          List<InkOp>  code = new(64);
+        /// <summary> one compiler per reentrancy level , reused by <see cref="UniInk.Evaluate"/> </summary>
+        [ThreadStatic]
+        private static InkCompiler[] pool;
+
+        /// <summary> how deep the current chain of evaluations is </summary>
+        [ThreadStatic]
+        private static int poolDepth;
+
+        /// <summary>
+        /// How big a buffer may stay in the pool . A script lives in about 32 bytes per instruction , so this keeps a
+        /// rule of any realistic size without letting one pathological script pin memory for the rest of the session .
+        /// </summary>
+        private const int KEEP_CAPACITY = 4096;
+
+        /// <summary> the instructions of a one-off compile , reused so <see cref="UniInk.Evaluate"/> allocates nothing </summary>
+        private InkOp[] scratchCode;
+
+        /// <summary> the constants of a one-off compile , reused the same way </summary>
+        private object[] scratchConstants;
+
+        private UniInk      ink;
+        private string      source;
+        private List<InkOp> code;
+
+        /// <summary> the next character of the source to read </summary>
+        private int scanner;
+
         private          int          depth;
         private          List<string> names     = new(8);
         private readonly List<object> constants = new(4);
-        private          List<int>    getters   = new(2);
 
-        private InkLexer lexer;
 
         /// <summary> the one token the parser looks at twice , kept instead of rewinding the lexer </summary>
         private InkLexeme peeked;
@@ -1165,20 +713,102 @@
         {
             this.ink    = ink;
             this.source = source;
+
+            // a script turns into roughly one instruction per two characters , a starting point the list still
+            // grows past when the guess is low
+            code = new List<InkOp>(Math.Max(source.Length / 2, 8));
+        }
+
+        /// <summary> A compiler from the pool of this thread , cleared and pointed at a new source </summary>
+        /// <remarks> The caller must hand it back with <see cref="Release"/> , even when the parse throws </remarks>
+        /// <param name="ink"> the interpreter whose names are resolved </param>
+        /// <param name="source"> the script to read </param>
+        public static InkCompiler Acquire(UniInk ink, string source)
+        {
+            var level  = poolDepth++;
+            var levels = pool ??= new InkCompiler[4];
+
+            if (level >= levels.Length) Array.Resize(ref levels, level * 2);
+
+            pool = levels;
+
+            var compiler = levels[level] ??= new InkCompiler(ink, source);
+
+            compiler.ink       = ink;
+            compiler.source    = source;
+            compiler.scanner   = 0;
+            compiler.depth     = 0;
+            compiler.hasPeek   = false;
+            compiler.leftValue = true;
+            compiler.MaxDepth  = 0;
+
+            compiler.code.Clear();
+            compiler.names.Clear();
+            compiler.constants.Clear();
+
+            return compiler;
+        }
+
+        /// <summary> Give the compiler back , keeping its buffers for the next call </summary>
+        public void Release()
+        {
+            // a script that needed a huge buffer must not pin it for the rest of the session
+            if (code.Capacity > KEEP_CAPACITY) code = new List<InkOp>(16);
+
+            // the constants array holds strings : drop them so the pool keeps no caller's text alive
+            if (scratchConstants is not null) Array.Clear(scratchConstants, 0, scratchConstants.Length);
+
+            if (scratchCode is not null      && scratchCode.Length      > KEEP_CAPACITY) scratchCode      = null;
+            if (scratchConstants is not null && scratchConstants.Length > KEEP_CAPACITY) scratchConstants = null;
+
+            code.Clear();
+            names.Clear();
+            constants.Clear();
+
+            source = null; // the pooled instance must not keep a caller's string alive
+            ink    = null;
+
+            poolDepth--;
+        }
+
+        /// <summary> Read the source and run it at once , through buffers this compiler keeps </summary>
+        /// <remarks> Nothing is handed to the caller , so nothing has to be allocated : this is the <c>Evaluate</c> path </remarks>
+        /// <returns> the value the script answers </returns>
+        public InkValue RunOnce()
+        {
+            ParseProgram();
+
+            var count = code.Count;
+
+            if (scratchCode is null || scratchCode.Length < count) scratchCode = new InkOp[count];
+
+            code.CopyTo(scratchCode, 0);
+
+            var constantCount = constants.Count;
+
+            if (scratchConstants is null || scratchConstants.Length < constantCount) scratchConstants = new object[Math.Max(constantCount, 4)];
+
+            constants.CopyTo(scratchConstants, 0);
+
+            return InkMachine.Run(scratchCode, scratchConstants, names.Count, MaxDepth, source, null);
         }
 
         /// <summary> Read the whole source once and hand back the program </summary>
         public InkProgram Compile()
         {
-            lexer = new InkLexer(source);
+            ParseProgram();
 
+            return new InkProgram(code.ToArray(), names.Count, constants.ToArray(), source, MaxDepth);
+        }
+
+        /// <summary> Read every statement and close the program with its <see cref="InkCode.Return"/> </summary>
+        private void ParseProgram()
+        {
             ParseStatements();
 
             if (Peek().Token != InkToken.End) throw Error($"unexpected token [{Slice(Peek())}]", Peek().Start);
 
             Emit(new InkOp(InkCode.Return));
-
-            return new InkProgram(code.ToArray(), names.Count, names.ToArray(), constants.ToArray(), source, getters.ToArray(), MaxDepth);
         }
 
         /// <summary> A script is a list of statements split by the semicolon , the last one is the result </summary>
@@ -1188,8 +818,8 @@
             {
                 var token = Peek();
 
-                if (token.Token == InkToken.End) return;
-                if (token.Token == InkToken.RightBrace) return;
+                if (token.Token is InkToken.End or InkToken.RightBrace) return;
+
                 if (token.Token == InkToken.Semicolon)
                 {
                     Consume();
@@ -1199,7 +829,6 @@
                 if (IsKeyword(token, "if"))
                 {
                     ParseIf();
-
                     continue;
                 }
 
@@ -1242,12 +871,12 @@
 
             if (Peek().Token != InkToken.Assign) throw Error("'=' is expected after the name", Peek().Start);
 
-            if (TryLocal((string)name.Value, out _)) throw Error($"the variable [{(string)name.Value}] is already declared", name.Start);
+            if (TryLocal(name.Value.ValueString, out _)) throw Error($"the variable [{name.Value.ValueString}] is already declared", name.Start);
 
             Consume();
             ParseExpression(0);
 
-            var slot = DeclareLocal((string)name.Value);
+            var slot = DeclareLocal(name.Value.ValueString);
 
             Emit(new InkOp(InkCode.StoreVariable, slot, 1));
             leftValue = false;
@@ -1269,13 +898,13 @@
 
             var jumpToElse = code.Count;
 
-            Emit(new InkOp(InkCode.JumpIfFalse, 0));
+            Emit(new InkOp(InkCode.JumpIfFalse));
 
             ParseBlock();
 
             var jumpToEnd = code.Count;
 
-            Emit(new InkOp(InkCode.Jump, 0));
+            Emit(new InkOp(InkCode.Jump));
 
             code[jumpToElse] = new InkOp(InkCode.JumpIfFalse, code.Count);
 
@@ -1325,7 +954,7 @@
 
                 if (token.Token != InkToken.Operator) return;
 
-                if (token.Value is "!") throw Error("'!' is only a prefix operator", token.Start);
+                if (token.Value.ValueString is "!") throw Error("'!' is only a prefix operator", token.Start);
 
                 var (priority, binary) = InfixOf(token.Binary);
 
@@ -1347,24 +976,24 @@
                 case InkToken.Number :
                     Consume();
 
-                    if (token.Value is float single)
-                        Emit(new InkOp(InkCode.PushFloat, number : single));
-                    else if (token.Value is double number)
-                        Emit(new InkOp(InkCode.PushDouble, number : number));
+                    if (token.Value.ValueType is TypeCode.Single)
+                        Emit(new InkOp(InkCode.PushFloat, number : token.Value.ValueFloat));
+                    else if (token.Value.ValueType is TypeCode.Double)
+                        Emit(new InkOp(InkCode.PushDouble, number : token.Value.ValueDouble));
                     else
-                        Emit(new InkOp(InkCode.PushInt, (int)token.Value));
+                        Emit(new InkOp(InkCode.PushInt, token.Value.ValueInt));
 
                     return;
 
                 case InkToken.Char :
                     Consume();
-                    Emit(new InkOp(InkCode.PushChar, (char)token.Value));
+                    Emit(new InkOp(InkCode.PushChar, token.Value.ValueChar));
 
                     return;
 
                 case InkToken.String :
                     Consume();
-                    Emit(new InkOp(InkCode.PushConst, Constant(token.Value)));
+                    Emit(new InkOp(InkCode.PushConst, Constant(token.Value.ValueString)));
 
                     return;
 
@@ -1387,7 +1016,7 @@
 
                     return;
 
-                case InkToken.Operator when token.Value is "!" :
+                case InkToken.Operator when token.Value.ValueString is "!" :
                     Consume();
                     ParseExpression(P_UNARY);
                     Emit(new InkOp(InkCode.Not));
@@ -1409,7 +1038,7 @@
 
                 case InkToken.Identifier :
                     Consume();
-                    ParseName((string)token.Value, token.Start);
+                    ParseName(token.Value.ValueString, token.Start);
 
                     return;
 
@@ -1426,15 +1055,12 @@
             {
                 case "true" or "True" :
                     Emit(new InkOp(InkCode.PushBool, 1));
-
                     return;
                 case "false" or "False" :
-                    Emit(new InkOp(InkCode.PushBool, 0));
-
+                    Emit(new InkOp(InkCode.PushBool));
                     return;
                 case "null" :
                     Emit(new InkOp(InkCode.PushNull));
-
                     return;
             }
 
@@ -1444,9 +1070,13 @@
                 ParseExpression(0);
 
                 if (ink.TryGetVariable(name, out var target))
-                    Emit(new InkOp(InkCode.StoreVariable, target, 0, position : position));
+                {
+                    Emit(new InkOp(InkCode.StoreVariable, constant : target, position : position));
+                }
                 else
+                {
                     Emit(new InkOp(InkCode.StoreVariable, names.IndexOf(name), 1, position : position));
+                }
 
                 return;
             }
@@ -1457,9 +1087,9 @@
 
                 var args = ParseArguments();
 
-                if (ink.TryGetFunction(name, out var function, out var index))
+                if (ink.TryGetFunction(name, out var function))
                 {
-                    Emit(new InkOp(InkCode.CallFunction, index, args));
+                    Emit(new InkOp(InkCode.CallFunction, b : args, constant : function));
 
                     return;
                 }
@@ -1467,16 +1097,15 @@
                 throw Error($"unknown function [{name}]", position);
             }
 
-            if (ink.TryGetVariable(name, out var slot))
+            if (ink.TryGetVariable(name, out var variable))
             {
-                getters.Add(slot); // every occurrence counts , the demo queues one move per letter
-
-                Emit(new InkOp(InkCode.LoadVariable, slot));
+                // every occurrence is its own load , so the getter of the cell fires once per occurrence at run time
+                Emit(new InkOp(InkCode.LoadVariable, constant : variable));
 
                 return;
             }
 
-            if (TryLocal(name, out slot))
+            if (TryLocal(name, out var slot))
             {
                 Emit(new InkOp(InkCode.LoadVariable, slot, 1));
 
@@ -1484,11 +1113,10 @@
             }
 
             // a policy may be a run of one letter names : `RR` is two `R` , each one fires its getter
-            if (ink.TryFindPrefix(name, out var prefixSlot, out var prefixLength))
+            if (ink.TryFindPrefix(name, out var prefix, out var prefixLength))
             {
-                getters.Add(prefixSlot);
-                Emit(new InkOp(InkCode.LoadVariable, prefixSlot));
-                lexer.Rewind(position + prefixLength);
+                Emit(new InkOp(InkCode.LoadVariable, constant : prefix));
+                scanner = position + prefixLength;
                 hasPeek = false;
 
                 return;
@@ -1551,14 +1179,12 @@
 
             var savedCode     = code;
             var savedNames    = names;
-            var savedGetters  = getters;
             var savedLeft     = leftValue;
             var savedDepth    = depth;
             var savedMaxDepth = MaxDepth;
 
-            code      = new List<InkOp>(16);
-            names     = new List<string>(1) { (string)name.Value };
-            getters   = new List<int>(2);
+            code      = new List<InkOp>(8);
+            names     = new List<string>(1) { name.Value.ValueString };
             leftValue = false;
             depth     = 0;
             MaxDepth  = 0;
@@ -1566,11 +1192,13 @@
             ParseExpression(0);
             Emit(new InkOp(InkCode.Return));
 
-            var body = new InkProgram(code.ToArray(), names.Count, names.ToArray(), constants.ToArray(), source, getters.ToArray(), MaxDepth);
+            var body = new InkProgram(code.ToArray(), names.Count, constants.ToArray(), source, MaxDepth);
+
+            // the delegate closes over the body , so it can only be built once the body exists
+            body.Lambda = argument => InkOperatorMath.IsTruthy(InkMachine.Run(body, argument));
 
             code      = savedCode;
             names     = savedNames;
-            getters   = savedGetters;
             leftValue = savedLeft;
             depth     = savedDepth;
             MaxDepth  = Math.Max(savedMaxDepth, body.MaxDepth);
@@ -1597,7 +1225,21 @@
         }
 
         /// <summary> The precedence climbing table : the higher the number , the tighter the operator binds </summary>
-        private static (int Priority, InkBinary Binary) InfixOf(InkBinary op) => op switch { InkBinary.Or => (P_OR, op), InkBinary.And => (P_AND, op), InkBinary.Equal => (P_EQ, op), InkBinary.NotEqual => (P_EQ, op), InkBinary.Less => (P_REL, op), InkBinary.LessEq => (P_REL, op), InkBinary.Greater => (P_REL, op), InkBinary.GreaterEq => (P_REL, op), InkBinary.Add => (P_ADD, op), InkBinary.Subtract => (P_ADD, op), _ => (P_MUL, op) };
+        private static (int Priority, InkBinary Binary) InfixOf(InkBinary op) =>
+            op switch
+            {
+                InkBinary.Or        => (P_OR, op),  //
+                InkBinary.And       => (P_AND, op), //
+                InkBinary.Equal     => (P_EQ, op),  //
+                InkBinary.NotEqual  => (P_EQ, op),  //
+                InkBinary.Less      => (P_REL, op), //
+                InkBinary.LessEq    => (P_REL, op), //
+                InkBinary.Greater   => (P_REL, op), //
+                InkBinary.GreaterEq => (P_REL, op), //
+                InkBinary.Add       => (P_ADD, op), //
+                InkBinary.Subtract  => (P_ADD, op), //
+                _                   => (P_MUL, op)
+            };
 
         private int Constant(object value)
         {
@@ -1618,8 +1260,8 @@
             {
                 InkCode.PushInt or InkCode.PushFloat or InkCode.PushDouble or InkCode.PushBool or
                     InkCode.PushChar or InkCode.PushConst or InkCode.PushNull or InkCode.PushLambda or
-                    InkCode.LoadVariable => 1
-              , InkCode.StoreVariable or InkCode.Drop or InkCode.JumpIfFalse => -1, InkCode.Binary => -1, _ => 0
+                    InkCode.LoadVariable => 1,
+                InkCode.StoreVariable or InkCode.Drop or InkCode.JumpIfFalse => -1, InkCode.Binary => -1, _ => 0
             };
 
             if (depth > MaxDepth) MaxDepth = depth;
@@ -1629,7 +1271,7 @@
         {
             if (!hasPeek)
             {
-                peeked  = lexer.Next();
+                peeked  = Next();
                 hasPeek = true;
             }
 
@@ -1638,104 +1280,270 @@
 
         private void Consume() => hasPeek = false;
 
-        private static bool IsKeyword(in InkLexeme token, string keyword) => token.Token == InkToken.Identifier && (string)token.Value == keyword;
+        private static bool IsKeyword(in InkLexeme token, string keyword) => token.Token == InkToken.Identifier && token.Value.ValueString == keyword;
 
         private string Slice(in InkLexeme token) => token.Token == InkToken.End ? "end" : source.Substring(token.Start, token.Length);
 
         private InkSyntaxException Error(string message, int position) => new(message, position, source);
-    }
 
 
-    /*****************************************************  Slot  *****************************************************/
-
-
-    /// <summary>
-    /// One value on the machine stack . It is a struct : pushing , reading and the arithmetic never touch the pool ,
-    /// the pooled <see cref="InkValue"/> is only built at the boundary of an evaluation .
-    /// </summary>
-    internal struct InkSlot
-    {
-        /// <summary> What the slot holds , the same tags as <see cref="InkValue.ValueType"/> </summary>
-        public TypeCode Kind;
-
-        /// <summary> int , char , bool , or the bits of a float / double , so one field carries every scalar </summary>
-        public long Bits;
-
-        /// <summary> string or object , the kinds that do not fit in <see cref="Bits"/> , null for the scalars </summary>
-        public object Ref;
-
-        public static readonly InkSlot Empty = default;
-
-        public static InkSlot Int(int value) => new() { Kind = TypeCode.Int32, Bits = value };
-
-        public static InkSlot Single(float value) => new() { Kind = TypeCode.Single, Bits = BitConverter.DoubleToInt64Bits(value) };
-
-        public static InkSlot Double(double value) => new() { Kind = TypeCode.Double, Bits = BitConverter.DoubleToInt64Bits(value) };
-
-        public static InkSlot Bool(bool value) => new() { Kind = TypeCode.Boolean, Bits = value ? 1 : 0 };
-
-        public static InkSlot Char(char value) => new() { Kind = TypeCode.Char, Bits = value };
-
-        public static InkSlot Text(string value) => new() { Kind = TypeCode.String, Ref = value };
-
-        public static InkSlot Obj(object value) => new() { Kind = TypeCode.Object, Ref = value };
-
-        /// <summary> The float the slot holds , exact because a single survives the double round trip </summary>
-        public float SingleValue => (float)BitConverter.Int64BitsToDouble(Bits);
-
-        /// <summary> The slot as a number , the numeric kinds only </summary>
-        public double Number => Kind switch { TypeCode.Int32 => (int)Bits, TypeCode.Char => (char)Bits, TypeCode.Single => BitConverter.Int64BitsToDouble(Bits), TypeCode.Double => BitConverter.Int64BitsToDouble(Bits), _ => throw new InkSyntaxException($"operator is not defined for [{Kind}]") };
-
-        /// <summary> Read a cell without taking a pooled copy </summary>
-        public static InkSlot From(InkValue value)
+        /// <summary> Step over whitespace and comments : they carry no token , so nothing has to strip them first </summary>
+        private void SkipBlank()
         {
-            if (value is null) return Empty;
-
-            return new InkSlot
+            while (scanner < source.Length)
             {
-                Kind = value.ValueType
-              , Bits = value.ValueType switch { TypeCode.Int32 => value.ValueInt, TypeCode.Char => value.ValueChar, TypeCode.Boolean => value.ValueBool ? 1 : 0, TypeCode.Single => BitConverter.DoubleToInt64Bits(value.ValueFloat), TypeCode.Double => BitConverter.DoubleToInt64Bits(value.ValueDouble), _ => 0 }
-              , Ref  = value.ValueType is TypeCode.String ? value.ValueString : value.ValueObject
-            };
+                var c = source[scanner];
+
+                if (char.IsWhiteSpace(c))
+                {
+                    scanner++;
+
+                    continue;
+                }
+
+                // a slash is a comment only when it doubled ; on its own it is the division operator
+                if (c == '/' && scanner + 1 < source.Length)
+                {
+                    if (source[scanner + 1] == '/')
+                    {
+                        scanner += 2;
+
+                        while (scanner < source.Length && source[scanner] != '\n') scanner++;
+
+                        continue;
+                    }
+
+                    if (source[scanner + 1] == '*')
+                    {
+                        scanner += 2;
+
+                        while (scanner + 1 < source.Length && !(source[scanner] == '*' && source[scanner + 1] == '/')) scanner++;
+
+                        scanner = Math.Min(scanner + 2, source.Length);
+
+                        continue;
+                    }
+                }
+
+                return;
+            }
         }
 
-        /// <summary> The argument of a lambda , bound to its first slot </summary>
-        public static InkSlot From(object argument) => argument switch { InkValue value => From(value), int number => Int(number), bool flag => Bool(flag), double real => Double(real), float single => Single(single), char letter => Char(letter), string text => Text(text), null => Empty, _ => Obj(argument) };
-
-        /// <summary> Build the pooled value the caller receives </summary>
-        public InkValue ToValue()
+        /// <summary> The next lexeme , whitespace and the comments are skipped here </summary>
+        public InkLexeme Next()
         {
-            if (Kind is TypeCode.Empty) return null;
+            SkipBlank();
 
-            var value = InkValue.Get();
+            if (scanner >= source.Length) return new InkLexeme(InkToken.End, scanner, 0);
 
-            Store(value);
+            var start = scanner;
+            var c     = source[scanner];
 
-            return value;
+            // a number starts with a digit : the sign is an operator , so "-1" is a negation of 1
+            if (char.IsDigit(c)) return ReadNumber();
+
+            if (c is '"' or '\'')
+            {
+                var isChar = c == '\'';
+                scanner++;
+
+                if (isChar) return ReadChar(start);
+
+                return ReadString(start);
+            }
+
+            // a name starts with a letter or an underscore , the digits may follow
+            if (char.IsLetter(c) || c == '_') return ReadIdentifier();
+
+            scanner++;
+
+            // the symbolic operators : the two character forms are matched first , so <= never reads as < then =
+            switch (c)
+            {
+                case '(' : return new InkLexeme(InkToken.LeftParen,  start, 1);
+                case ')' : return new InkLexeme(InkToken.RightParen, start, 1);
+                case '{' : return new InkLexeme(InkToken.LeftBrace,  start, 1);
+                case '}' : return new InkLexeme(InkToken.RightBrace, start, 1);
+                case ',' : return new InkLexeme(InkToken.Comma,      start, 1);
+                case ';' : return new InkLexeme(InkToken.Semicolon,  start, 1);
+                case '+' : return new InkLexeme(InkToken.Operator,   start, 1, binary : InkBinary.Add);
+                case '-' : return new InkLexeme(InkToken.Operator,   start, 1, binary : InkBinary.Subtract);
+                case '*' : return new InkLexeme(InkToken.Operator,   start, 1, binary : InkBinary.Multiply);
+                case '/' : return new InkLexeme(InkToken.Operator,   start, 1, binary : InkBinary.Divide);
+                case '%' : return new InkLexeme(InkToken.Operator,   start, 1, binary : InkBinary.Modulo);
+                case '=' :
+                    if (scanner < source.Length && source[scanner] == '=')
+                    {
+                        scanner++;
+
+                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.Equal);
+                    }
+
+                    if (scanner < source.Length && source[scanner] == '>')
+                    {
+                        scanner++;
+
+                        return new InkLexeme(InkToken.Lambda, start, 2);
+                    }
+
+                    return new InkLexeme(InkToken.Assign, start, 1);
+                case '!' :
+                    if (scanner < source.Length && source[scanner] == '=')
+                    {
+                        scanner++;
+
+                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.NotEqual);
+                    }
+
+                    return new InkLexeme(InkToken.Operator, start, 1, InkValue.Text("!"));
+                case '<' :
+                    if (scanner < source.Length && source[scanner] == '=')
+                    {
+                        scanner++;
+
+                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.LessEq);
+                    }
+
+                    return new InkLexeme(InkToken.Operator, start, 1, binary : InkBinary.Less);
+                case '>' :
+                    if (scanner < source.Length && source[scanner] == '=')
+                    {
+                        scanner++;
+
+                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.GreaterEq);
+                    }
+
+                    return new InkLexeme(InkToken.Operator, start, 1, binary : InkBinary.Greater);
+                case '&' :
+                    if (scanner < source.Length && source[scanner] == '&')
+                    {
+                        scanner++;
+
+                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.And);
+                    }
+
+                    throw new InkSyntaxException("'&&' expected", start, source);
+                case '|' :
+                    if (scanner < source.Length && source[scanner] == '|')
+                    {
+                        scanner++;
+
+                        return new InkLexeme(InkToken.Operator, start, 2, binary : InkBinary.Or);
+                    }
+
+                    throw new InkSyntaxException("'||' expected", start, source);
+                default : throw new InkSyntaxException($"unexpected character '{c}'", start, source);
+            }
         }
 
-        /// <summary>
-        /// Copy the slot into a cell , so a registered variable keeps its identity : the table hands out the same
-        /// cell every time , a setter and a getter hang off it .
-        /// </summary>
-        public void Store(InkValue target)
+        /// <summary> Read a number : the integer digits , an optional fraction and the f / d suffix </summary>
+        private InkLexeme ReadNumber()
         {
-            target.ValueType   = Kind;
-            target.ValueInt    = Kind is TypeCode.Int32 ? (int)Bits : 0;
-            target.ValueChar   = Kind is TypeCode.Char ? (char)Bits : '\0';
-            target.ValueBool   = Kind is TypeCode.Boolean && Bits != 0;
-            target.ValueFloat  = Kind is TypeCode.Single ? SingleValue : 0;
-            target.ValueDouble = Kind is TypeCode.Double ? BitConverter.Int64BitsToDouble(Bits) : 0;
-            target.ValueString = Kind is TypeCode.String ? Ref as string : null;
-            target.ValueObject = Kind is TypeCode.String ? null : Ref;
+            var start = scanner;
+
+            while (scanner < source.Length && (uint)(source[scanner] - '0') <= 9) scanner++;
+
+            // the dot only belongs to the number when a digit follows , so "1.f" stays a number and "1.Max" does not
+
+            var isReal = false;
+
+            if (scanner < source.Length && source[scanner] == '.' && scanner + 1 < source.Length && (uint)(source[scanner + 1] - '0') <= 9)
+            {
+                isReal = true;
+                scanner++;
+
+                while (scanner < source.Length && (uint)(source[scanner] - '0') <= 9) scanner++;
+            }
+
+            var digits = scanner - start;
+
+            if (isReal || (scanner < source.Length && source[scanner] is 'f' or 'F' or 'd' or 'D'))
+            {
+                var suffix = scanner < source.Length && (source[scanner] is 'f' or 'F' or 'd' or 'D') ? source[scanner] : '\0';
+
+                if (suffix != '\0') scanner++;
+
+                var text = source.Substring(start, digits);
+
+                if (suffix is 'f' or 'F')
+                {
+                    var single = float.Parse(text);
+
+                    return new InkLexeme(InkToken.Number, start, scanner - start, InkValue.Float(single));
+                }
+
+                var real = double.Parse(text);
+
+                return new InkLexeme(InkToken.Number, start, scanner - start, InkValue.Double(real));
+            }
+
+            // the digits are ASCII : accumulated in place so a literal costs no string
+            var value = 0L;
+
+            for (var i = start ; i < start + digits ; i++) value = value * 10 + (source[i] - '0');
+
+            if (value > int.MaxValue) throw new InkSyntaxException($"the integer literal is too large : {value}", start, source);
+
+            return new InkLexeme(InkToken.Number, start, digits, InkValue.Int((int)value));
+        }
+
+        /// <summary> Read 'x' , with the usual escapes ; the value goes into the lexeme </summary>
+        private InkLexeme ReadChar(int start)
+        {
+            var value = source[scanner];
+            scanner++;
+
+            if (value == '\\' && scanner < source.Length)
+            {
+                value = source[scanner] switch { 'n' => '\n', 't' => '\t', 'r' => '\r', '0' => '\0', var other => other };
+
+                scanner++;
+            }
+
+            if (scanner < source.Length && source[scanner] == '\'') scanner++;
+
+            return new InkLexeme(InkToken.Char, start, scanner - start, InkValue.Char(value));
+        }
+
+        /// <summary> Read "text" : only a string literal allocates here , and only once per compile </summary>
+        private InkLexeme ReadString(int start)
+        {
+            var builder = new System.Text.StringBuilder();
+
+            while (scanner < source.Length && source[scanner] != '"')
+            {
+                if (source[scanner] == '\\' && scanner + 1 < source.Length)
+                {
+                    scanner++;
+                    builder.Append(source[scanner] switch { 'n' => '\n', 't' => '\t', 'r' => '\r', var other => other });
+                    scanner++;
+
+                    continue;
+                }
+
+                builder.Append(source[scanner]);
+                scanner++;
+            }
+
+            if (scanner < source.Length) scanner++;
+
+            return new InkLexeme(InkToken.String, start, scanner - start, InkValue.Text(builder.ToString()));
+        }
+
+        /// <summary> Read a name : a letter or an underscore first , then letters , digits and underscores </summary>
+        private InkLexeme ReadIdentifier()
+        {
+            var start = scanner;
+
+            while (scanner < source.Length && (char.IsLetterOrDigit(source[scanner]) || source[scanner] == '_')) scanner++;
+
+            return new InkLexeme(InkToken.Identifier, start, scanner - start, InkValue.Text(InkNames.Intern(source, start, scanner - start)));
         }
     }
 
 
-    /***************************************************  Machine  ****************************************************/
 
-
-    /// <summary> Runs the instructions : a stack of slots and a switch loop </summary>
+    /// <summary> Runs the instructions : a stack of values and a switch loop </summary>
     /// <remarks>
     /// The stack is a field of this thread , not of the run : a lambda calls back into the machine , and each level
     /// takes its own array , so a nested evaluation cannot corrupt the outer one .
@@ -1744,60 +1552,50 @@
     {
         /// <summary> one stack per reentrancy level , grown on demand </summary>
         [ThreadStatic]
-        private static InkSlot[][] stacks;
+        private static InkValue[][] stacks;
 
-        /// <summary> one argument buffer per level , so a call does not allocate </summary>
+        /// <summary> one frame of locals per level , so a script with <c>var</c> does not allocate </summary>
         [ThreadStatic]
-        private static InkValue[][] arguments;
+        private static InkValue[][] locals;
 
         /// <summary> how deep the current callback chain is </summary>
         [ThreadStatic]
         private static int depth;
 
-        /// <summary> A predicate the host can call per item : the body reruns against the bound parameter </summary>
-        private static Predicate<object> CreateLambda(UniInk ink, InkProgram body) =>
-            argument =>
-            {
-                var value  = Run(ink, body, argument);
-                var result = InkOperatorMath.IsTruthy(InkSlot.From(value));
-
-                InkValue.Release(value);
-
-                return result;
-            };
-
-        public static InkValue Run(UniInk ink, in InkProgram program) => Run(ink, program, null);
-
         /// <summary> Run a program , optionally with the argument of a lambda bound to its first slot </summary>
-        public static InkValue Run(UniInk ink, in InkProgram program, object argument)
+        public static InkValue Run(in InkProgram program, object argument) => Run(program.Code, program.Constants, program.LocalCount, program.MaxDepth, program.Source, argument);
+
+        /// <summary> Run the instructions directly , so a one-off compile can reuse its buffers </summary>
+        /// <param name="code"> the instructions , the last one is a <see cref="InkCode.Return"/> </param>
+        /// <param name="constants"> the strings the <see cref="InkCode.PushConst"/> instructions point at </param>
+        /// <param name="localCount"> how many slots the frame needs </param>
+        /// <param name="maxDepth"> how deep the value stack can get </param>
+        /// <param name="source"> the text the program came from , for the error messages </param>
+        /// <param name="argument"> the parameter of a lambda body , null otherwise </param>
+        public static InkValue Run(InkOp[] code, object[] constants, int localCount, int maxDepth, string source, object argument)
         {
-            // a script without locals does not allocate : the two arrays below would be empty
-            var cells    = program.LocalCount == 0 ? Array.Empty<InkSlot>() : new InkSlot[program.LocalCount];
-            var assigned = program.LocalCount == 0 ? Array.Empty<bool>() : new bool[program.LocalCount];
-
-            if (argument is not null && cells.Length > 0)
-            {
-                cells[0]    = InkSlot.From(argument);
-                assigned[0] = true;
-            }
-
-            // a getter mirrors a read : it fires once per occurrence of the name , before the first instruction ,
-            // which keeps the side effects of a cached program identical to the first run
-            foreach (var slot in program.GetterSlots) ink.FireGetter(slot);
-
             var level  = depth++;
-            var levels = stacks ??= new InkSlot[8][];
+            var levels = stacks ??= new InkValue[8][];
+            var frames = locals ??= new InkValue[8][];
 
             if (level >= levels.Length) Array.Resize(ref levels, level * 2);
+            if (level >= frames.Length) Array.Resize(ref frames, level * 2);
 
             stacks = levels;
+            locals = frames;
 
             // the compiler already knows how deep the stack goes , and one spare slot keeps the loop free of checks
-            var needed = program.MaxDepth + 1;
+            var needed = maxDepth + 1;
 
-            if (levels[level] is null || levels[level].Length < needed) levels[level] = new InkSlot[needed];
+            if (levels[level] is null || levels[level].Length < needed) levels[level] = new InkValue[needed];
+
+            // the locals are reused like the stack : a script with var does not allocate after its first run
+            if (frames[level] is null || frames[level].Length < localCount) frames[level] = new InkValue[localCount];
 
             var values = levels[level];
+            var cells  = frames[level];
+
+            if (argument is not null && localCount > 0) cells[0] = InkValue.FromHost(argument);
 
             var sp = 0;
 
@@ -1805,56 +1603,55 @@
             {
                 for (var ip = 0 ; ;)
                 {
-                    ref var op = ref program.Code[ip];
+                    ref var op = ref code[ip];
 
                     try
                     {
                         switch (op.Code)
                         {
                             case InkCode.PushInt :
-                                values[sp] = InkSlot.Int(op.A);
+                                values[sp] = InkValue.Int(op.A);
                                 sp++;
                                 ip++;
                                 break;
                             case InkCode.PushFloat :
-                                values[sp] = InkSlot.Single((float)op.Number);
+                                values[sp] = InkValue.Float((float)op.Number);
                                 sp++;
                                 ip++;
                                 break;
                             case InkCode.PushDouble :
-                                values[sp] = InkSlot.Double(op.Number);
+                                values[sp] = InkValue.Double(op.Number);
                                 sp++;
                                 ip++;
                                 break;
                             case InkCode.PushBool :
-                                values[sp] = InkSlot.Bool(op.A != 0);
+                                values[sp] = InkValue.Bool(op.A != 0);
                                 sp++;
                                 ip++;
                                 break;
                             case InkCode.PushChar :
-                                values[sp] = InkSlot.Char((char)op.A);
+                                values[sp] = InkValue.Char((char)op.A);
                                 sp++;
                                 ip++;
                                 break;
                             case InkCode.PushConst :
-                                values[sp] = program.Constants[op.A] is string text
-                                                 ? InkSlot.Text(text)
-                                                 : InkSlot.Obj(program.Constants[op.A]);
+                                values[sp] = InkValue.Text((string)constants[op.A]);
                                 sp++;
                                 ip++;
                                 break;
                             case InkCode.PushNull :
-                                values[sp] = InkSlot.Empty;
+                                values[sp] = InkValue.Null;
                                 sp++;
                                 ip++;
                                 break;
                             case InkCode.PushLambda :
-                                values[sp] = InkSlot.Obj(CreateLambda(ink, (InkProgram)op.Constant));
+                                values[sp] = InkValue.Obj(((InkProgram)op.Constant).Lambda);
                                 sp++;
                                 ip++;
                                 break;
                             case InkCode.LoadVariable :
-                                values[sp] = op.B == 1 ? cells[op.A] : InkSlot.From(ink.VariableAt(op.A));
+                                // a global is read through its cell , so a getter runs once per occurrence here
+                                values[sp] = op.B == 1 ? cells[op.A] : ((InkVariable)op.Constant).Read();
                                 sp++;
                                 ip++;
                                 break;
@@ -1862,25 +1659,17 @@
                                 sp--;
 
                                 var stored = values[sp];
-                                values[sp] = InkSlot.Empty;
+                                values[sp] = InkValue.Null;
 
                                 if (op.B == 1)
-                                {
-                                    cells[op.A]    = stored;
-                                    assigned[op.A] = true;
-                                }
+                                    cells[op.A] = stored;
                                 else
-                                {
-                                    var cell = ink.VariableAt(op.A);
-
-                                    stored.Store(cell);
-                                    ink.NotifySetter(cell);
-                                }
+                                    ((InkVariable)op.Constant).Write(stored);
 
                                 ip++;
                                 break;
                             case InkCode.Drop :
-                                if (sp > 0) values[--sp] = InkSlot.Empty;
+                                if (sp > 0) values[--sp] = InkValue.Null;
 
                                 ip++;
                                 break;
@@ -1899,170 +1688,221 @@
                                 var left  = values[sp - 1];
 
                                 // the int path is by far the most common : keep it out of the operator helper
-                                values[sp - 1] = left.Kind is TypeCode.Int32 && right.Kind is TypeCode.Int32
-                                                     ? IntBinary((InkBinary)op.A, (int)left.Bits, (int)right.Bits)
+                                values[sp - 1] = left.ValueType is TypeCode.Int32 && right.ValueType is TypeCode.Int32
+                                                     ? InkOperatorMath.IntBinary((InkBinary)op.A, left.ValueInt, right.ValueInt)
                                                      : InkOperatorMath.Binary((InkBinary)op.A, left, right);
 
-                                values[sp] = InkSlot.Empty;
+                                values[sp] = InkValue.Null;
                                 ip++;
                                 break;
                             case InkCode.CallFunction :
                                 sp -= op.B;
 
-                                var callStart = sp;
-
-                                values[callStart] = Call(ink, op.A, op.B, values, callStart, level);
-                                sp                = callStart + 1;
+                                values[sp] = ((Func<InkArgs, InkValue>)op.Constant)(new(values, sp));
+                                sp++;
                                 ip++;
                                 break;
                             case InkCode.JumpIfFalse :
                                 sp--;
 
                                 var truthy = InkOperatorMath.IsTruthy(values[sp]);
-                                values[sp] = InkSlot.Empty;
+                                values[sp] = InkValue.Null;
                                 ip         = truthy ? ip + 1 : op.A;
                                 break;
                             case InkCode.Jump : ip = op.A; break;
                             default : // Return
-                                return (sp > 0 ? values[sp - 1] : InkSlot.Empty).ToValue();
+                                return sp > 0 ? values[sp - 1] : InkValue.Null;
                         }
                     }
                     catch (InkSyntaxException exception) when (exception.Position < 0)
                     {
-                        throw new InkSyntaxException(exception.Message, op.Position, program.Source);
+                        throw new InkSyntaxException(exception.Message, op.Position, source);
                     }
                 }
             }
             finally
             {
-                // the slots hold strings and objects : clear them , the array outlives the run
-                for (var i = 0 ; i < program.MaxDepth ; i++) values[i] = InkSlot.Empty;
+                // the slots hold strings and objects : clear them , the arrays outlive the run , and the next script
+                // must not read a local left over by this one
+                for (var i = 0 ; i < maxDepth ; i++) values[i]  = InkValue.Null;
+                for (var i = 0 ; i < localCount ; i++) cells[i] = InkValue.Null;
 
                 depth--;
             }
         }
-
-        /// <summary> int op int , the shape the arithmetic benchmarks take </summary>
-        private static InkSlot IntBinary(InkBinary op, int a, int b) => op switch { InkBinary.Add => InkSlot.Int(a + b), InkBinary.Subtract => InkSlot.Int(a - b), InkBinary.Multiply => InkSlot.Int(a * b), InkBinary.Divide => b == 0 ? throw new InkSyntaxException("division by zero") : InkSlot.Int(a / b), InkBinary.Modulo => b == 0 ? throw new InkSyntaxException("division by zero") : InkSlot.Int(a % b), InkBinary.Less => InkSlot.Bool(a < b), InkBinary.LessEq => InkSlot.Bool(a <= b), InkBinary.Greater => InkSlot.Bool(a > b), InkBinary.GreaterEq => InkSlot.Bool(a >= b), InkBinary.Equal => InkSlot.Bool(a == b), InkBinary.NotEqual => InkSlot.Bool(a != b), _ => throw new InkSyntaxException("the operator does not apply to int") };
-
-        /// <summary> Hand the arguments to the host as pooled cells , then take the result back as a slot </summary>
-        /// <remarks> The pooled argument a function answers with is released exactly once , like 1.4 did </remarks>
-        /// <param name="ink"> the interpreter that owns the table </param>
-        /// <param name="index"> the slot of the function </param>
-        /// <param name="count"> how many arguments to hand over </param>
-        /// <param name="values"> the stack the arguments sit on </param>
-        /// <param name="start"> where the first argument is </param>
-        /// <param name="level"> the reentrancy level , which picks the buffer </param>
-        private static InkSlot Call(UniInk ink, int index, int count, InkSlot[] values, int start, int level)
-        {
-            var buffers = arguments ??= new InkValue[8][];
-
-            if (level >= buffers.Length) Array.Resize(ref buffers, level * 2);
-
-            arguments = buffers;
-
-            var buffer = buffers[level] ??= new InkValue[8];
-
-            if (count > buffer.Length)
-            {
-                buffer         = new InkValue[count];
-                buffers[level] = buffer;
-            }
-
-            for (var i = 0 ; i < count ; i++) buffer[i] = values[start + i].ToValue();
-
-            var raw    = ink.CallFunction(index, buffer, count) as InkValue;
-            var result = InkSlot.From(raw);
-
-            for (var i = 0 ; i < count ; i++)
-            {
-                if (!ReferenceEquals(buffer[i], raw)) InkValue.Release(buffer[i]);
-
-                buffer[i] = null;
-            }
-
-            if (raw is not null) InkValue.Release(raw);
-
-            return result;
-        }
     }
-
-
-    /**************************************************  Operators  ***************************************************/
 
 
     /// <summary> The arithmetic and the comparisons , with the implicit numeric promotion of the language </summary>
     internal static class InkOperatorMath
     {
-        public static bool IsTruthy(in InkSlot value) => value.Kind switch { TypeCode.Empty => false, TypeCode.Boolean => value.Bits != 0, TypeCode.Int32 => value.Bits != 0, TypeCode.Char => value.Bits != 0, TypeCode.Single => value.SingleValue != 0, TypeCode.Double => BitConverter.Int64BitsToDouble(value.Bits) != 0, _ => true };
+        /**************************************************  Unary  ***************************************************/
 
-        public static InkSlot Not(in InkSlot value) => InkSlot.Bool(!IsTruthy(value));
+        /// <summary> Whether the value counts as true in a condition </summary>
+        public static bool IsTruthy(in InkValue value) =>
+            value.ValueType switch
+            {
+                TypeCode.Empty   => false,                  //
+                TypeCode.Boolean => value.ValueBool,        //
+                TypeCode.Int32   => value.ValueInt    != 0, //
+                TypeCode.Char    => value.ValueChar   != 0, //
+                TypeCode.Single  => value.ValueFloat  != 0, //
+                TypeCode.Double  => value.ValueDouble != 0, //
+                _                => true
+            };
 
-        public static InkSlot Negate(in InkSlot value) => value.Kind switch { TypeCode.Int32 => InkSlot.Int(-(int)value.Bits), TypeCode.Single => InkSlot.Single(-value.SingleValue), TypeCode.Double => InkSlot.Double(-BitConverter.Int64BitsToDouble(value.Bits)), _ => throw new InkSyntaxException($"operator [-] is not defined for [{value.Kind}]") };
+        /// <summary> <c>!x</c> </summary>
+        public static InkValue Not(in InkValue value) => InkValue.Bool(!IsTruthy(value));
 
-        public static InkSlot Binary(InkBinary op, in InkSlot left, in InkSlot right)
+        /// <summary> <c>-x</c> , the three numeric kinds only </summary>
+        public static InkValue Negate(in InkValue value) =>
+            value.ValueType switch
+            {
+                TypeCode.Int32  => InkValue.Int(-value.ValueInt),       //
+                TypeCode.Single => InkValue.Float(-value.ValueFloat),   //
+                TypeCode.Double => InkValue.Double(-value.ValueDouble), //
+                _               => throw new InkSyntaxException($"operator [-] is not defined for [{value.ValueType}]")
+            };
+
+        /*************************************************  Binary  ***************************************************/
+
+        /// <summary> Apply a binary operator , promoting the operands the way C# would </summary>
+        public static InkValue Binary(InkBinary op, in InkValue left, in InkValue right)
         {
             if (op is InkBinary.Equal or InkBinary.NotEqual) return Equality(op, left, right);
 
-            if (left.Kind is TypeCode.String || right.Kind is TypeCode.String)
+            if (left.ValueType is TypeCode.String || right.ValueType is TypeCode.String)
             {
                 // only string + string : no numeric promotion reaches a string , the language keeps that strict
-                if (op is InkBinary.Add && left.Kind is TypeCode.String && right.Kind is TypeCode.String)
+                if (op is InkBinary.Add && left.ValueType is TypeCode.String && right.ValueType is TypeCode.String)
                 {
-                    return InkSlot.Text(left.Ref as string + (right.Ref as string));
+                    return InkValue.Text(left.ValueString + right.ValueString);
                 }
 
                 throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [String]");
             }
 
-            if (left.Kind is TypeCode.Boolean || right.Kind is TypeCode.Boolean)
+            if (left.ValueType is TypeCode.Boolean || right.ValueType is TypeCode.Boolean)
             {
                 var x = IsTruthy(left);
                 var y = IsTruthy(right);
 
-                return op switch { InkBinary.And => InkSlot.Bool(x && y), InkBinary.Or => InkSlot.Bool(x || y), _ => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Boolean]") };
+                return op switch
+                {
+                    InkBinary.And => InkValue.Bool(x && y), //
+                    InkBinary.Or  => InkValue.Bool(x || y), //
+                    _             => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Boolean]")
+                };
             }
 
-            if (left.Kind is TypeCode.Empty || right.Kind is TypeCode.Empty)
+            if (left.ValueType is TypeCode.Empty || right.ValueType is TypeCode.Empty)
             {
                 throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [null]");
             }
 
-            var rank = Math.Max(Rank(left.Kind), Rank(right.Kind));
+            var rank = Math.Max(Rank(left.ValueType), Rank(right.ValueType));
 
             var a = left.Number;
             var b = right.Number;
 
-            if (rank <= 1) return Integer(op, (int)a, (int)b);
-            if (rank == 3) return Single(op, (float)a, (float)b);
+            if (rank <= 1) return IntBinary(op, (int)a, (int)b);
+            if (rank == 3) return FloatBinary(op, (float)a, (float)b);
 
-            return Real(op, a, b);
+            return DoubleBinary(op, a, b);
         }
 
-        private static int Rank(TypeCode type) => type switch { TypeCode.Char => 0, TypeCode.Int32 => 1, TypeCode.Single => 3, TypeCode.Double => 4, _ => throw new InkSyntaxException($"operator is not defined for [{type}]") };
+        /// <summary> int op int , the shape the arithmetic takes most of the time , kept out of the promotion </summary>
+        internal static InkValue IntBinary(InkBinary op, int a, int b) =>
+            op switch
+            {
+                InkBinary.Add       => InkValue.Int(a + b),                                                             //
+                InkBinary.Subtract  => InkValue.Int(a - b),                                                             //
+                InkBinary.Multiply  => InkValue.Int(a * b),                                                             //
+                InkBinary.Divide    => b == 0 ? throw new InkSyntaxException("division by zero") : InkValue.Int(a / b), //
+                InkBinary.Modulo    => b == 0 ? throw new InkSyntaxException("division by zero") : InkValue.Int(a % b), //
+                InkBinary.Less      => InkValue.Bool(a < b),                                                            //
+                InkBinary.LessEq    => InkValue.Bool(a <= b),                                                           //
+                InkBinary.Greater   => InkValue.Bool(a > b),                                                            //
+                InkBinary.GreaterEq => InkValue.Bool(a >= b),                                                           //
+                InkBinary.Equal     => InkValue.Bool(a == b),                                                           //
+                InkBinary.NotEqual  => InkValue.Bool(a != b),                                                           //
+                _                   => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Int32]")
+            };
 
-        private static InkSlot Integer(InkBinary op, int a, int b) => op switch { InkBinary.Add => InkSlot.Int(a + b), InkBinary.Subtract => InkSlot.Int(a - b), InkBinary.Multiply => InkSlot.Int(a * b), InkBinary.Divide => b == 0 ? throw new InkSyntaxException("division by zero") : InkSlot.Int(a / b), InkBinary.Modulo => b == 0 ? throw new InkSyntaxException("division by zero") : InkSlot.Int(a % b), InkBinary.Less => InkSlot.Bool(a < b), InkBinary.LessEq => InkSlot.Bool(a <= b), InkBinary.Greater => InkSlot.Bool(a > b), InkBinary.GreaterEq => InkSlot.Bool(a >= b), _ => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Int32]") };
+        private static InkValue FloatBinary(InkBinary op, float a, float b) =>
+            op switch
+            {
+                InkBinary.Add       => InkValue.Float(a + b), //
+                InkBinary.Subtract  => InkValue.Float(a - b), //
+                InkBinary.Multiply  => InkValue.Float(a * b), //
+                InkBinary.Divide    => InkValue.Float(a / b), //
+                InkBinary.Modulo    => InkValue.Float(a % b), //
+                InkBinary.Less      => InkValue.Bool(a < b),  //
+                InkBinary.LessEq    => InkValue.Bool(a <= b), //
+                InkBinary.Greater   => InkValue.Bool(a > b),  //
+                InkBinary.GreaterEq => InkValue.Bool(a >= b), //
+                _                   => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Single]")
+            };
 
-        private static InkSlot Single(InkBinary op, float a, float b) => op switch { InkBinary.Add => InkSlot.Single(a + b), InkBinary.Subtract => InkSlot.Single(a - b), InkBinary.Multiply => InkSlot.Single(a * b), InkBinary.Divide => InkSlot.Single(a / b), InkBinary.Modulo => InkSlot.Single(a % b), InkBinary.Less => InkSlot.Bool(a < b), InkBinary.LessEq => InkSlot.Bool(a <= b), InkBinary.Greater => InkSlot.Bool(a > b), InkBinary.GreaterEq => InkSlot.Bool(a >= b), _ => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Single]") };
+        private static InkValue DoubleBinary(InkBinary op, double a, double b) =>
+            op switch
+            {
+                InkBinary.Add       => InkValue.Double(a + b), //
+                InkBinary.Subtract  => InkValue.Double(a - b), //
+                InkBinary.Multiply  => InkValue.Double(a * b), //
+                InkBinary.Divide    => InkValue.Double(a / b), //
+                InkBinary.Modulo    => InkValue.Double(a % b), //
+                InkBinary.Less      => InkValue.Bool(a < b),   //
+                InkBinary.LessEq    => InkValue.Bool(a <= b),  //
+                InkBinary.Greater   => InkValue.Bool(a > b),   //
+                InkBinary.GreaterEq => InkValue.Bool(a >= b),  //
+                _                   => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Double]")
+            };
 
-        private static InkSlot Real(InkBinary op, double a, double b) => op switch { InkBinary.Add => InkSlot.Double(a + b), InkBinary.Subtract => InkSlot.Double(a - b), InkBinary.Multiply => InkSlot.Double(a * b), InkBinary.Divide => InkSlot.Double(a / b), InkBinary.Modulo => InkSlot.Double(a % b), InkBinary.Less => InkSlot.Bool(a < b), InkBinary.LessEq => InkSlot.Bool(a <= b), InkBinary.Greater => InkSlot.Bool(a > b), InkBinary.GreaterEq => InkSlot.Bool(a >= b), _ => throw new InkSyntaxException($"operator [{Symbol(op)}] is not defined for [Double]") };
 
-        private static InkSlot Equality(InkBinary op, in InkSlot left, in InkSlot right)
+        /// <summary> The promotion rank : char widens to int , int to float , float to double </summary>
+        private static int Rank(TypeCode type) =>
+            type switch
+            {
+                TypeCode.Char   => 0, //
+                TypeCode.Int32  => 1, //
+                TypeCode.Single => 3, //
+                TypeCode.Double => 4, //
+                _               => throw new InkSyntaxException($"operator is not defined for [{type}]")
+            };
+
+        /// <summary> <c>==</c> and <c>!=</c> , which are total : any two kinds can be compared </summary>
+        private static InkValue Equality(InkBinary op, in InkValue left, in InkValue right)
         {
-            var equal = left.Kind is TypeCode.Empty || right.Kind is TypeCode.Empty
-                            ? left.Kind is TypeCode.Empty && right.Kind is TypeCode.Empty
-                            : left.Kind is TypeCode.String || right.Kind is TypeCode.String
-                                ? Text(left) == Text(right)
-                                : left.Kind is TypeCode.Boolean || right.Kind is TypeCode.Boolean
+            var equal = left.ValueType is TypeCode.Empty || right.ValueType is TypeCode.Empty
+                            ? left.ValueType is TypeCode.Empty && right.ValueType is TypeCode.Empty
+                            : left.ValueType is TypeCode.String || right.ValueType is TypeCode.String
+                                ? left.ToString() == right.ToString()
+                                : left.ValueType is TypeCode.Boolean || right.ValueType is TypeCode.Boolean
                                     ? IsTruthy(left)                       == IsTruthy(right)
                                     : Math.Abs(left.Number - right.Number) < 1e-9;
 
-            return InkSlot.Bool(op is InkBinary.Equal ? equal : !equal);
+            return InkValue.Bool(op is InkBinary.Equal ? equal : !equal);
         }
 
-        private static string Text(in InkSlot value) => value.Kind switch { TypeCode.String => value.Ref as string, TypeCode.Int32 => ((int)value.Bits).ToString(), TypeCode.Single => value.SingleValue.ToString("0.###"), TypeCode.Double => BitConverter.Int64BitsToDouble(value.Bits).ToString("0.###"), TypeCode.Char => ((char)value.Bits).ToString(), TypeCode.Boolean => value.Bits != 0 ? "True" : "False", _ => string.Empty };
-
-        private static string Symbol(InkBinary op) => op switch { InkBinary.Add => "+", InkBinary.Subtract => "-", InkBinary.Multiply => "*", InkBinary.Divide => "/", InkBinary.Modulo => "%", InkBinary.Less => "<", InkBinary.LessEq => "<=", InkBinary.Greater => ">", InkBinary.GreaterEq => ">=", InkBinary.Equal => "==", InkBinary.NotEqual => "!=", InkBinary.And => "&&", _ => "||" };
+        private static string Symbol(InkBinary op) =>
+            op switch
+            {
+                InkBinary.Add       => "+",  //
+                InkBinary.Subtract  => "-",  //
+                InkBinary.Multiply  => "*",  //
+                InkBinary.Divide    => "/",  //
+                InkBinary.Modulo    => "%",  //
+                InkBinary.Less      => "<",  //
+                InkBinary.LessEq    => "<=", //
+                InkBinary.Greater   => ">",  //
+                InkBinary.GreaterEq => ">=", //
+                InkBinary.Equal     => "==", //
+                InkBinary.NotEqual  => "!=", //
+                InkBinary.And       => "&&", //
+                _                   => "||"
+            };
     }
 
 }
+//1836

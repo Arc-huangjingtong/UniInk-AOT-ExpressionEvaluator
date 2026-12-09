@@ -3,48 +3,45 @@
 ## Register functions
 
 ```csharp
-ink.RegisterFunction("SUM", new InkFunction(prms =>
-{
-    var a = (InkValue)prms[0];
-    var b = (InkValue)prms[1];
-
-    return InkValue.GetIntValue(a.ValueInt + b.ValueInt);   // return a pooled value
-}));
+ink.RegisterFunction("SUM", args => InkValue.Int(args.Int(0) + args.Int(1)));
 ```
 
-- the delegate receives `List<object>` whose entries are `InkValue`
-- return an `InkValue` ( it is released for you after the evaluation ) or a plain object
+- the delegate receives `InkArgs` : a window on the value stack , no copy and no boxing
+- read it with the typed readers `Int( i )` , `Float( i )` , `Double( i )` , `Bool( i )` , `Char( i )` ,
+  `Text( i )` , `Object( i )` , or `args[i]` for the raw value
+- the window is only valid while the function runs : read what you need , do not keep it
+- answer an `InkValue` (`InkValue.Obj(x)` for a host object) — there is no release and nothing pooled
 - a function may call `ink.Evaluate(...)` again ( reentrancy is supported )
 
 ## Register variables
 
 ```csharp
-ink.RegisterVariable("hp", InkValue.GetIntValue(100));
+ink.RegisterVariable("hp", 100);                    // built from an int by an implicit conversion
+ink.RegisterVariable("hp", InkValue.Int(100));      // or from a value directly
 ```
 
-The cell is owned by the table ( never released by the evaluator ). Assignment writes into it :
+The table keeps the **cell** , never its value , so assignment writes where the next read looks .
 
 ```csharp
 var health = 100;
 
-ink.RegisterVariable("hp", InkValue.SetGetter(InkValue.GetIntValue(0), value =>
+ink.RegisterVariable("hp", new InkVariable
 {
-    value.ValueType = TypeCode.Int32;
-    value.ValueInt  = health;
-}));
-
-ink.RegisterVariable("hp", InkValue.GetIntValue(0), value => health = value.ValueInt);
+    OnRead  = _ => InkValue.Int(health)
+  , OnWrite = value => health = value.ValueInt
+});
 ```
 
-- a **getter** runs every time the variable is referenced ( at parse time )
-- a **setter** runs once per assignment , after the value is written
-- `hp = hp - 10` reads twice ( the getter is idempotent in the example ) and writes once
+- a **getter** runs where the name is read ( `OnRead` ) and answers what that read sees , so only the arm of an
+  `if` that actually runs fires it
+- a **setter** runs once per assignment , after the value is written , with the new value
+- `hp = hp - 10` reads once and writes once
 
 ## Threads
 
-- each thread owns its evaluation context ( pools , temp state , frame stack )
-- one instance may be shared by threads **as long as nothing is registered while an evaluation runs**
-- registered getters / setters and plain `object` values are your responsibility
+- each thread owns its own machine stack and frames , so one instance may be shared
+- register nothing while an evaluation is running
+- anything your getters , setters and `InkValue.Obj` payloads touch is your own responsibility
 
 ## Hosts
 

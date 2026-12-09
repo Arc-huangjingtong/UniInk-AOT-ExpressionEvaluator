@@ -13,14 +13,14 @@ https://github.com/user-attachments/assets/a8727d28-4e94-486b-a7e2-cc3f982d8947
 ![Stars Num](https://img.shields.io/github/stars/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator?style=social&logo=github)
 ![Forks Num](https://img.shields.io/github/forks/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator?style=social&logo=github)
 ![License  ](https://img.shields.io/badge/license-MIT-yellow)
-![Version  ](https://img.shields.io/badge/version-2.0.0-green)
+![Version  ](https://img.shields.io/badge/version-3.0.0-green)
 ![C#       ](https://img.shields.io/badge/CSharp-9.0%2B-blue)
 ![Platforms](https://img.shields.io/badge/platforms-Android%20|%20Windows%20|%20(ios)-lightgrey)
 ---
 
 # 😀Start
 
-> Targets `netstandard2.0` and `netstandard2.1` — one package , consumed by .NET Framework 4.6.1+ , .NET Core 3.0+ / .NET 5-10 , and Unity ( the 2.0 build also covers Unity versions older than 2021.2 ) .
+> Targets `netstandard2.0` and `netstandard2.1` — one package , consumed by .NET Framework 4.6.1+ , .NET Core 3.0+ / .NET 5-10 , and Unity ( the `netstandard2.0` build also covers Unity versions older than 2021.2 ) .
 
 ### Option A : NuGet ( .NET )
 
@@ -85,30 +85,34 @@ Both files live in the `Arc.UniInk` namespace, so remember to add `using Arc.Uni
 
 - ### [UniInk.cs](Arc.UniInk/UniInk.cs) is a single file, you can download/copy the file and put it in your project. Everything the engine needs is there.
 - ### [UniInk.Extensions.cs](Arc.UniInk/UniInk.Extensions.cs) is optional : `RemoveComments` and the typed helpers.
-- ### You can easy to extend the operator and function and more,because the code is clear and simple( about 2000 lines )
+- ### You can easy to extend the operator and function and more,because the code is clear and simple( about 1900 lines )
 - ### The performance is very good, the GC is 0 and the boxing is 0.
 
-| Method                               | Mean        | Error      | StdDev     | Ratio  | Gen0     | Gen1    | Allocated | Alloc Ratio |
-|------------------------------------- |------------:|-----------:|-----------:|-------:|---------:|--------:|----------:|------------:|
-| TEST_Arithmetic__UniInk_2_0          |    2.311 us | 0.0365 us  | 0.0324 us  |   1.00 |        - |       - |         - |          NA |
-| TEST_Arithmetic__UniInk_1_4          |   99.065 us | 0.1591 us  | 0.1410 us  |  42.87 |        - |       - |         - |          NA |
-| TEST_Arithmetic__UniInk_1_4_Compiled |   91.364 us | 0.2310 us  | 0.1929 us  |  39.47 |        - |       - |         - |          NA |
-| TEST_Arithmetic__ExpressionEvaluator |  661.503 us | 9.9547 us  | 8.3127 us  | 285.75 | 259.7656 |  3.9063 | 2175124 B |          NA |
-| TEST_Arithmetic__Sprache             |  714.619 us | 9.0067 us  | 7.9842 us  | 309.29 | 527.3438 | 93.7500 | 4423521 B |          NA |
-| TEST_Arithmetic__ParsecSharp         |  254.350 us | 1.0968 us  | 1.0259 us  | 110.07 | 201.6602 |  0.9766 | 1686898 B |          NA |
-| TEST_IfStatement__UniInk_2_0         |    0.458 us | 0.0046 us  | 0.0043 us  |   0.20 |        - |       - |         - |          NA |
-| TEST_IfStatement__UniInk_1_4         |  103.733 us | 0.2058 us  | 0.1718 us  |  44.81 |        - |       - |         - |          NA |
+| Method                               | Mean        | Error      | StdDev     | Ratio  | Allocated |
+|------------------------------------- |------------:|-----------:|-----------:|-------:|----------:|
+| UniInk · evaluate ( compile + run )  |   11.484 us | 0.2206 us  | 0.3164 us  |   1.00 |         - |
+| UniInk · run only                    |    1.972 us | 0.0182 us  | 0.0162 us  |   0.17 |         - |
+| ParsecSharp                          |  267.991 us | 5.2086 us  | 7.7960 us  |  23.34 | 1686898 B |
+| CodingSeb.ExpressionEvaluator        |  618.269 us | 1.8836 us  | 1.6697 us  |  53.69 | 2175125 B |
+| Sprache.Calc                         |  713.715 us | 6.6381 us  | 5.8845 us  |  61.97 | 4423525 B |
 
-`TEST_Arithmetic__*_1_4` rows are the previous engine , kept as a copy under
-[Arc.UniInk.Benchmark/References](Arc.UniInk.Benchmark/References) so both versions can be measured in one process — they are
-the fair A/B. The `IfStatement` rows run the same four arithmetic expressions, each wrapped in its own `if`, and the
-new engine is 226x faster on them because the script is compiled once and cached instead of re-lexed per evaluation.
+Two rows , because the two shapes are not comparable :
+
+- **evaluate** compiles and runs in one call , the shape every other row is measured in . `Evaluate` is the call .
+- **run only** is the same four expressions compiled once before the loop : `var rule = ink.Compile(source);` then
+  `rule.Run()` . Nothing is allocated on either row .
+
+The `if` benchmark runs the same four expressions wrapped in their own `if` : **10.36 us** evaluate ,
+**0.26 us** run only , 0 B on both .
+
+Run it yourself : `dotnet run -c Release --project Arc.UniInk.Benchmark` .
 
 summary : UniInk is fast , and UniInk support more features. would you like to try it?
 
 ## 🧵 Threading
 
-- ### Each thread owns its own evaluation context ( object pools + temp state ) , threads never share mutable runtime state
+- ### Each thread owns its own machine stack , and a running evaluation writes nothing on the instance , so the same
+  interpreter and the same compiled program may be used from several threads
 - ### Both models are supported
 ```csharp
 // A. one interpreter per thread
@@ -120,23 +124,30 @@ Parallel.For(0, 8, _ =>
 
 // B. one interpreter shared by several threads
 var shared = new UniInk();
-shared.RegisterFunction("SUM", new InkFunction(prms => InkValue.GetIntValue(
-    (int)(InkValue)prms[0] + (int)(InkValue)prms[1] + (int)(InkValue)prms[2])));
+shared.RegisterFunction("SUM", args => InkValue.Int(args.Int(0) + args.Int(1) + args.Int(2)));
 
 Parallel.For(0, 8, _ => shared.Evaluate("SUM(1, 2, 3) + 1"));
 ```
 - ### Constraints
-  - Register functions / variables **before** evaluating : registration itself is not synchronized
+  - Register functions / variables **before** compiling : a program is a snapshot of the name space , and registration
+    itself is not synchronized
   - Functions and variables belong to the instance that registered them ( there is no global function table )
   - A registered getter / setter , and any plain `object` you store in an `InkValue` , stay your own responsibility
   - `var` variables ( `var a = 1` ) live for one `Evaluate` call only
 - ### A registered function may evaluate again ( reentrant call ) on the same instance
 ```csharp
-ink.RegisterFunction("NEST", new InkFunction(_ => ink.Evaluate("1 + 1")));
+ink.RegisterFunction("NEST", _ => ink.Evaluate("1 + 1"));
 ink.Evaluate("NEST(1) + 3"); // 5
 ```
-- ### `UniInk.ClearCache()` clears the pools of the **calling thread**
-- ### The `InkValue` returned by `Evaluate` must still be released ( `GetResult_*` does it for you )
+- ### `InkValue` is a struct : nothing to release , and a result can be copied or stored freely
+- ### `Evaluate` compiles on every call ; a rule evaluated in a loop is compiled once and run
+```csharp
+var rule = ink.Compile("hp > 0");     // once , at load time
+if (rule.Run().GetResult_Bool())      // every frame , no allocation
+{
+    ...
+}
+```
 
 
 ## 🔢 Type rules
@@ -196,15 +207,13 @@ Division by zero , an unknown identifier , a duplicate variable declaration , a 
 
 // 1. Create a new instance of the interpreter 
 var ink = new UniInk();
-// 2. Evaluate the expression , it always returns an InkValue
+// 2. Evaluate the expression , it returns a value type
 var res1 = ink.Evaluate("+9 * (1+1 + 1 + 1 + 1+1+1)");
 // 3. Get the result with the type you want, the result is 63
 Console.WriteLine(res1.ValueInt); 
 
-// PS : the process of calculation is 0 GC and 0 Boxing
-//      if you want improve the performance further , recycle the InkValue
-
-InkValue.Release(res1); // now the GC is 0 completely!
+// PS : the value is a struct , so the whole call is 0 GC and 0 Boxing
+//      and there is nothing to release
 
 ```
 
@@ -214,7 +223,7 @@ Other example
 
 var ink = new UniInk();
 
-// float type : GetResult_Float() returns the value and recycles the InkValue for you
+// float type : GetResult_Float() answers a float , a value type with no pool and nothing to release
 var res = ink.Evaluate("3333333.3333333f-3.3f+3.3f+  3.3f - 3.3f").GetResult_Float();
 Console.WriteLine(res);
 
@@ -257,14 +266,12 @@ Console.WriteLine(res); // 247
 var ink = new UniInk();
 
 // has API to register the function such as CRE ( RegisterFunction is an instance API )
-ink.RegisterFunction("CRE", new InkFunction(prms =>
+ink.RegisterFunction("CRE", args =>
 {
-    var param1 = (InkValue)prms[0];
-    var param2 = (InkValue)prms[1];
-
-    // the return value can be an InkValue , or any plain object ( it will be wrapped automatically )
-    return new Card() { ID = param1, Rarity = param2 };
-}));
+    // the arguments are a window on the stack : typed readers , no cast and no boxing
+    // the answer is an InkValue , wrap a host object with InkValue.Obj
+    return InkValue.Obj(new Card() { ID = args.Int(0), Rarity = args.Int(1) });
+});
 
 // the result will return the last expression
 var res = ink.Evaluate("var a = CRE(1,3) ;   GET(a, Rarity) == 3 ").GetResult_Bool();
@@ -290,12 +297,11 @@ var res = ink.Evaluate("FLT(Config,var c => GET(c, Rarity) == 2 && GET(c, ID) ==
 
 var ink = new UniInk();
 
-// use register variable to set getter
-ink.RegisterVariable("grower", InkValue.SetGetter(InkValue.GetIntValue(0), value =>
+// a getter answers the value the read sees : it runs once per occurrence of the name
+ink.RegisterVariable("grower", new InkVariable
 {
-    value.ValueType = TypeCode.Int32;
-    value.ValueInt = grower++; // grower is a member variable 
-}));
+    OnRead = _ => InkValue.Int(grower++) // grower is a member variable 
+});
 
 // the result is different every time
 var res = ink.Evaluate("grower + 10086").GetResult_Int();
@@ -325,9 +331,9 @@ The skill follows the [Agent Skills](https://agentskills.io/specification) layou
 
 `AGENTS.md` at the repository root points Codex / Cursor style clients at the same skills .
 
-It explains the syntax that parses , the type rules , the error model , the release contract of the pooled
-`InkValue` and how to extend the evaluator — so an agent writes working expressions instead of guessing , and
-knows what the language does **not** support . Every expression in `references/recipes.md` is checked against the
+It explains the syntax that parses , the type rules , the error model , the value model of `InkValue` and how to
+extend the evaluator — so an agent writes working expressions instead of guessing , and knows what the language
+does **not** support . Every expression in `references/recipes.md` is checked against the
 real library .
 
 - ### ✨Support Property Setter
@@ -339,29 +345,28 @@ var ink = new UniInk();
 
 var health = 100;
 
-var cell = InkValue.GetIntValue(0);
-
-InkValue.SetGetter(cell, value =>
+var cell = new InkVariable
 {
-    value.ValueType = TypeCode.Int32;
-    value.ValueInt  = health;
-});
-InkValue.SetSetter(cell, value => health = value.ValueInt);
+    OnRead  = _ => InkValue.Int(health)
+  , OnWrite = value => health = value.ValueInt
+};
 
 ink.RegisterVariable("hp", cell);
 
 ink.Evaluate("hp = hp - 10");   // the setter writes 90 back into health
 ```
 
-Or register the cell and the setter in one call :
+Or register a plain cell and mirror it yourself :
 
 ```csharp
-ink.RegisterVariable("hp", InkValue.GetIntValue(health), value => health = value.ValueInt);
+var hp = new InkVariable { Value = InkValue.Int(health), OnWrite = value => health = value.ValueInt };
+ink.RegisterVariable("hp", hp);
 ```
 
-- the setter runs **after** the value has been written and receives the cell ( read `ValueType` / `ValueInt` / `ValueObject` )
+- the setter runs **after** the value has been written and receives the new value
 - it runs once per assignment , never when the variable is only read
-- a getter runs every time the variable is **referenced** ( `hp = hp - 10` reads it for the right side )
+- a getter runs every time the variable is **referenced** ( `hp = hp - 10` reads it for the right side ) and
+  answers what that read sees , so an `if` only fires the arm that actually runs
 - without a setter an assignment still works , the value just stays inside the cell
 
 - ### ✨Support Control Flow(If Statement)
@@ -391,7 +396,7 @@ var script= @" if ( 1 > 2 )
 
 // you should also copy the UniInk.Extensions.cs (Arc.UniInk/UniInk.Extensions.cs) to your project
 // it provides EvaluateInt / EvaluateBool and RemoveComments , and may enlighten you to write the custom extension
-var res = ink.Evaluate_IfStatement(script) as InkValue;
+var res = ink.Evaluate_IfStatement(script);
 Console.WriteLine(res.ValueInt); // 456
 
 // or simply :

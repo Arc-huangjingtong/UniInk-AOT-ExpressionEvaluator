@@ -68,10 +68,10 @@ A sequence longer than one move is best written as the bare letters : the queue 
 The two schemes cannot both be active : `D` means **down** in the arrow scheme and **right** in WASD , so
 `Protocol` takes an `InputScheme` and registers one set or the other ( `U` / `R` / `D` / `L` by default ) .
 
-A getter runs at parse time , **before** the condition is evaluated — and the parser walks both arms of an
-`if` . So never branch between action names : `if ( BOX_AT( right ) ) { return R } else { return D }` records
-`R` **and** `D` , and the queue holds both ( the host plays right , then down ) . Branch between direction
-**codes** when the choice must depend on the board :
+A getter runs where the name is read , so an `if` queues the action of the arm that runs :
+`if ( BOX_AT( right ) ) { return R } else { return D }` records exactly one of them . Branching between action
+names and branching between direction **codes** behave the same way — the code form is still the shorter one
+when the choice depends on the board :
 
 ```
 if ( BOX_AT( right ) && ! WALL( px + 2 , py ) ) { return right } else { return down }
@@ -175,6 +175,23 @@ dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- \
 The recorded run is in [docs/agent-play.md](docs/agent-play.md) : the questions the agent asked , then the turns ,
 with the board after each one . Add a delay as a fourth argument ( `--script 4 docs/live-microban.txt 400` ) when
 you want the turns to play back slowly on screen .
+
+## Two agents duel on a symmetric board
+
+`--duel-reset` / `--duel-show` / `--duel-step` referee a **two player** variant : an 11 x 9 arena that is
+rotationally symmetric , exactly three boxes , red goals against the left wall and blue goals against the right ,
+and the players block each other . Red moves first , then Blue , alternating ; each side submits **one** UniInk
+expression per turn and it must answer with a single direction — an illegal or empty answer burns the turn .
+
+```bash
+dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- --duel-reset /tmp/duel.json
+dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- --duel-show  /tmp/duel.json
+dotnet run --project Arc.UniInk.Sample.Sokoban/App -c Release -- --duel-step  /tmp/duel.json \
+  "if ( BOX_AT( down ) && FREE( px , py + 2 ) ) { return down } else { return left }"
+```
+
+[docs/duel-session.md](docs/duel-session.md) records a match between two independent agents — fourteen turns ,
+each one a single expression , including the stand-off where both players pin the same box and neither can move .
 
 ## Structure
 

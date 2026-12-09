@@ -3,7 +3,7 @@
 
     /*******************************************************************************************************************
     *  📰 Title    :  UniInk (https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator)                    *
-    *  🔖 Version  :  2.0.0                                                                                           *
+    *  🔖 Version  :  3.0.0                                                                                           *
     *  😀 Author   :  Arc (https://github.com/Arc-huangjingtong)                                                      *
     *  🔑 License  :  MIT (https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/blob/main/LICENSE)     *
     *  🤝 Support  :  [.NET Standard 2.1] [C# 9.0+] [IL2CPP Support]                                                  *
@@ -29,22 +29,9 @@
 
         public bool isInit;
 
-        object SUM(IList<object> list)
-        {
-            // the param and return value must be InkValue,and its will be auto released
-            // If you are not in the above situations to generate InkValue, you will produce GC
-            // Such as :
-            // var temp = inkValue + inkValue
-            // and temp is not return value, you must use InkValue.Release(temp) to release it
-
-            var param1 = (InkValue)list[0];
-            var param2 = (InkValue)list[1];
-            var param3 = (InkValue)list[2];
-
-            var sum = InkValue.GetIntValue(param1.ValueInt + param2.ValueInt + param3.ValueInt);
-
-            return sum;
-        }
+        /// <summary> A host function : it reads the window it is given and answers a value </summary>
+        /// <param name="args"> the arguments , no copy and no boxing </param>
+        static InkValue SUM(InkArgs args) => InkValue.Int(args.Int(0) + args.Int(1) + args.Int(2));
 
         [OneTimeSetUp]
         public void Test_Initiation()
@@ -53,57 +40,38 @@
 
             isInit = true;
 
-            Ink.RegisterFunction("SUM", new InkFunction(SUM));
-            Ink.RegisterFunction("LOG", new(prms =>
+            Ink.RegisterFunction("SUM", SUM);
+            Ink.RegisterFunction("LOG", args =>
             {
-                if (prms[0] is InkValue value)
+                Console.WriteLine(args[0].ToString());
+
+                return InkValue.Null;
+            });
+
+            Ink.RegisterFunction("PAY", args =>
+            {
+                PAY((MyEnum)args.Int(0), args.Int(1));
+
+                return InkValue.Null;
+            });
+
+
+            Ink.RegisterFunction("GET", args =>
+            {
+                var card = (Card)args.Object(0);
+
+                return args.Int(1) switch
                 {
-                    Console.WriteLine(value.ToString());
-                }
-
-                return null;
-            }));
-
-            Ink.RegisterFunction("PAY", new(prms =>
-            {
-                var param1 = (MyEnum)((InkValue)prms[0]).ValueInt;
-
-                var param2 = ((InkValue)prms[1]).ValueInt;
-
-                PAY(param1, param2);
-                return null;
-            }));
-
-
-            Ink.RegisterFunction("GET", new(prms =>
-            {
-                var param1 = (Card)((InkValue)prms[0]).ValueObject;
-                var param2 = ((InkValue)prms[1]).ValueInt;
-
-                return param2 switch
-                {
-                    0 => InkValue.GetIntValue(param1.ID)     //
-                  , 5 => InkValue.GetIntValue(param1.Rarity) //
-                  , _ => InkValue.GetIntValue(0)
+                    0 => InkValue.Int(card.ID)     //
+                  , 5 => InkValue.Int(card.Rarity) //
+                  , _ => InkValue.Int(0)
                 };
-            }));
+            });
 
 
-            Ink.RegisterFunction("CRE", new(prms =>
-            {
-                var param1 = (InkValue)prms[0];
-                var param2 = (InkValue)prms[1];
+            Ink.RegisterFunction("CRE", args => InkValue.Obj(new Card() { ID = args.Int(0), Rarity = args.Int(1) }));
 
-                return new Card() { ID = param1.ValueInt, Rarity = param2.ValueInt };
-            }));
-
-            Ink.RegisterFunction("FLT", new(prms =>
-            {
-                var param1 = (List<Card>)((InkValue)prms[0]).ValueObject;
-                var param2 = (Predicate<object>)((InkValue)prms[1]).ValueObject;
-
-                return FLT(param1, param2);
-            }));
+            Ink.RegisterFunction("FLT", args => InkValue.Obj(FLT((List<Card>)args.Object(0), (Predicate<object>)args.Object(1))));
 
 
             List<Card> FLT(IList<Card> cards, Predicate<Card> func)
@@ -122,15 +90,16 @@
             }
 
 
-            Ink.RegisterVariable("grower", InkValue.SetGetter(InkValue.GetIntValue(0), value => value.ValueInt++));
+            // a getter answers the value the read sees , so an increment is the new value
+            Ink.RegisterVariable("grower", new InkVariable { OnRead = cell => InkValue.Int(cell.Value.ValueInt + 1) });
 
-            Ink.RegisterVariable("Target", InkValue.SetGetter(InkValue.GetObjectValue(Target), _ => { Target.ID++; }));
+            Ink.RegisterVariable("Target", new InkVariable { Value = InkValue.Obj(Target), OnRead = cell => { Target.ID++; return cell.Value; } });
 
 
-            Ink.RegisterVariable("Food",   InkValue.GetIntValue(0));
-            Ink.RegisterVariable("Rarity", InkValue.GetIntValue(5));
-            Ink.RegisterVariable("ID",     InkValue.GetIntValue(0));
-            Ink.RegisterVariable("Config", InkValue.GetObjectValue(Config));
+            Ink.RegisterVariable("Food",   InkValue.Int(0));
+            Ink.RegisterVariable("Rarity", InkValue.Int(5));
+            Ink.RegisterVariable("ID",     InkValue.Int(0));
+            Ink.RegisterVariable("Config", InkValue.Obj(Config));
         }
 
 
@@ -168,8 +137,7 @@
         public static int Test_Arithmetic_Int(string input)
         {
             var res    = Ink.Evaluate(input);
-            var result = res!.ValueInt;
-            InkValue.Release(res);
+            var result = res.ValueInt;
 
             return result;
         }
@@ -184,8 +152,7 @@
         public static float Test_Arithmetic_Float(string input)
         {
             var res    = Ink.Evaluate(input);
-            var result = res!.ValueFloat;
-            InkValue.Release(res);
+            var result = res.ValueFloat;
 
             return result;
         }
@@ -201,8 +168,7 @@
         public static double Test_Arithmetic_Double(string input)
         {
             var res    = Ink.Evaluate(input);
-            var result = res!.ValueDouble;
-            InkValue.Release(res);
+            var result = res.ValueDouble;
 
             return result;
         }
@@ -221,8 +187,7 @@
         public static bool Test_Arithmetic_Bool(string input)
         {
             var res    = Ink.Evaluate(input);
-            var result = res!.ValueBool;
-            InkValue.Release(res);
+            var result = res.ValueBool;
             return result;
         }
 
@@ -258,11 +223,10 @@
         {
             var res = Ink.Evaluate(input);
 
-            Assert.That(res is null, Is.False, $"the expression [{input}] should not be evaluated to null");
+            Assert.That(res.IsNull, Is.False, $"the expression [{input}] should not be evaluated to null");
 
-            var result = res!.ValueInt;
+            var result = res.ValueInt;
 
-            InkValue.Release(res);
 
             return result;
         }
@@ -276,11 +240,10 @@
         {
             var res = Ink.Evaluate(input);
 
-            Assert.That(res is null, Is.False, $"the expression [{input}] should not be evaluated to null");
+            Assert.That(res.IsNull, Is.False, $"the expression [{input}] should not be evaluated to null");
 
-            var result = res!.ValueBool;
+            var result = res.ValueBool;
 
-            InkValue.Release(res);
 
             return result;
         }
@@ -343,11 +306,10 @@
         {
             var res = Ink.Evaluate(input);
 
-            Assert.That(res is null, Is.False, $"the expression [{input}] should not be evaluated to null");
+            Assert.That(res.IsNull, Is.False, $"the expression [{input}] should not be evaluated to null");
 
-            var result = res!.ValueBool;
+            var result = res.ValueBool;
 
-            InkValue.Release(res);
 
             return result;
         }
@@ -376,11 +338,7 @@
 
             var result = 0;
 
-            if (res is InkValue inkValue)
-            {
-                result = inkValue.ValueInt;
-                InkValue.Release(inkValue);
-            }
+            result = res.ValueInt;
 
             return result;
         }
@@ -393,11 +351,7 @@
 
             var result = 0f;
 
-            if (res is InkValue inkValue)
-            {
-                result = inkValue.ValueFloat;
-                InkValue.Release(inkValue);
-            }
+                result = res.ValueFloat;
 
             return result;
         }
@@ -411,11 +365,7 @@
 
             var result = 0d;
 
-            if (res is InkValue inkValue)
-            {
-                result = inkValue.ValueDouble;
-                InkValue.Release(inkValue);
-            }
+                result = res.ValueDouble;
 
             return result;
         }
@@ -430,11 +380,7 @@
 
             var result = false;
 
-            if (res is InkValue inkValue)
-            {
-                result = inkValue.ValueBool;
-                InkValue.Release(inkValue);
-            }
+                result = res.ValueBool;
 
             return result;
         }
@@ -460,15 +406,7 @@
 
             var result = 0;
 
-            if (res is InkValue inkValue)
-            {
-                result = inkValue.ValueInt;
-                InkValue.Release(inkValue);
-            }
-
-#if DEBUG
-            Console.WriteLine(InkValue.ReleaseTime);
-#endif
+            result = res.ValueInt;
 
             return result;
         }
@@ -477,16 +415,7 @@
         [TestCase("LOG(\"Hello World ! \"+\"Hello World ! \" ) ")]
         public static void Test_Expression_Function2(string input)
         {
-            var res = Ink.Evaluate(input);
-
-            if (res is InkValue inkValue)
-            {
-                InkValue.Release(inkValue);
-            }
-
-#if DEBUG
-            Console.WriteLine(InkValue.ReleaseTime);
-#endif
+            Ink.Evaluate(input);
         }
 
 
@@ -496,7 +425,7 @@
             // functions belong to the instance that registered them : there is no global function table
             var owner = new UniInk();
 
-            owner.RegisterFunction("ONLYA", new InkFunction(_ => InkValue.GetIntValue(7)));
+            owner.RegisterFunction("ONLYA", (_ => InkValue.Int(7)));
 
             Assert.That(owner.Evaluate("ONLYA()").GetResult_Int(), Is.EqualTo(7));
 
@@ -519,8 +448,7 @@
         {
             var res = Ink.Evaluate(input);
 
-            // "res != null" would call InkValue.op_Inequality and throw , so check the reference instead
-            if (res is not null)
+            if (!res.IsNull)
             {
                 if (res.ValueObject is List<Card> cards)
                 {
@@ -532,10 +460,8 @@
                     }
                 }
 
-                InkValue.Release(res);
             }
 
-            // Console.WriteLine(InkValue.ReleaseTime);
         }
 
 
@@ -551,12 +477,8 @@
         public static void Test_Expression_Getter(string input)
         {
             var test = Ink.Evaluate(input);
-            if (test is InkValue value)
-            {
-                //Console.WriteLine(value.Value_int); // each time , the result will be different
+                //Console.WriteLine(test.Value_int); // each time , the result will be different
 
-                InkValue.Release(value);
-            }
         }
 
 
@@ -572,7 +494,7 @@
             var ink = new UniInk();
 
             var seen = -1;
-            ink.RegisterVariable("a", InkValue.SetSetter(InkValue.GetIntValue(0), value => seen = value.ValueInt));
+            ink.RegisterVariable("a", new InkVariable { Value = InkValue.Int(0), OnWrite = value => seen = value.ValueInt });
 
             ink.Evaluate("a = 42");
 
@@ -587,11 +509,15 @@
 
             var seenType  = TypeCode.Empty;
             var seenValue = false;
-            ink.RegisterVariable("a", InkValue.SetSetter(InkValue.GetIntValue(0), value =>
+            ink.RegisterVariable("a", new InkVariable
             {
-                seenType  = value.ValueType;
-                seenValue = value.ValueBool;
-            }));
+                Value   = InkValue.Int(0)
+              , OnWrite = value =>
+                {
+                    seenType  = value.ValueType;
+                    seenValue = value.ValueBool;
+                }
+            });
 
             ink.Evaluate("a = true");
 
@@ -606,7 +532,7 @@
             var ink = new UniInk();
 
             var calls = 0;
-            ink.RegisterVariable("a", InkValue.SetSetter(InkValue.GetIntValue(1), _ => calls++));
+            ink.RegisterVariable("a", new InkVariable { Value = InkValue.Int(1), OnWrite = _ => calls++ });
 
             var value = ink.Evaluate("a + 1");
 
@@ -621,7 +547,7 @@
             var ink = new UniInk();
 
             var calls = 0;
-            ink.RegisterVariable("a", InkValue.SetSetter(InkValue.GetIntValue(0), _ => calls++));
+            ink.RegisterVariable("a", new InkVariable { Value = InkValue.Int(0), OnWrite = _ => calls++ });
 
             ink.Evaluate("a = 1");
 
@@ -635,14 +561,11 @@
             var ink = new UniInk();
 
             var field = 10;
-            var cell  = InkValue.GetIntValue(0);
-
-            InkValue.SetGetter(cell, value =>
+            var cell  = new InkVariable
             {
-                value.ValueType = TypeCode.Int32;
-                value.ValueInt  = field;
-            });
-            InkValue.SetSetter(cell, value => field = value.ValueInt);
+                OnRead  = _ => InkValue.Int(field)
+              , OnWrite = value => field = value.ValueInt
+            };
 
             ink.RegisterVariable("a", cell);
 
@@ -658,7 +581,7 @@
             var ink = new UniInk();
 
             var seen = new List<int>();
-            ink.RegisterVariable("a", InkValue.SetSetter(InkValue.GetIntValue(0), value => seen.Add(value.ValueInt)));
+            ink.RegisterVariable("a", new InkVariable { Value = InkValue.Int(0), OnWrite = value => seen.Add(value.ValueInt) });
 
             ink.Evaluate("a = 1; a = a + 1; a");
 
@@ -672,7 +595,7 @@
             var ink = new UniInk();
 
             var nested = 0;
-            ink.RegisterVariable("a", InkValue.SetSetter(InkValue.GetIntValue(0), _ => nested = ink.Evaluate("1 + 1").GetResult_Int()));
+            ink.RegisterVariable("a", new InkVariable { Value = InkValue.Int(0), OnWrite = _ => nested = ink.Evaluate("1 + 1").GetResult_Int() });
 
             ink.Evaluate("a = 7");
 
@@ -686,7 +609,7 @@
             var ink = new UniInk();
 
             var seen = 0;
-            ink.RegisterVariable("a", InkValue.SetSetter(InkValue.GetIntValue(0), value => seen = value.ValueInt));
+            ink.RegisterVariable("a", new InkVariable { Value = InkValue.Int(0), OnWrite = value => seen = value.ValueInt });
 
             ink.Evaluate("a = 3");
 
@@ -704,17 +627,12 @@
 
 
         [Test]
-        public static void Test_Release_ClearsTheGetterAndSetter()
+        public static void Test_Variable_KeepsItsDelegate()
         {
-            var value = InkValue.Get();
+            var cell = new InkVariable { Value = InkValue.Int(0), OnWrite = _ => { } };
 
-            InkValue.SetGetter(value, _ => { });
-            InkValue.SetSetter(value, _ => { });
-
-            InkValue.Release(value);
-
-            Assert.That(value.Getter, Is.Null, "a pooled value must not keep the owner's delegate alive");
-            Assert.That(value.Setter, Is.Null);
+            Assert.That(cell.OnWrite, Is.Not.Null, "the table keeps the cell , so the delegate lives with it");
+            Assert.That(cell.Read().ValueInt, Is.Zero);
         }
 
 
@@ -725,16 +643,17 @@
 
 
         [Repeat(10000)]
-        [TestCase(" ",   ExpectedResult = null)]
-        [TestCase("",    ExpectedResult = null)] // string.Empty
-        [TestCase(";;",  ExpectedResult = null)]
-        [TestCase(";",   ExpectedResult = null)]
-        [TestCase("()",  ExpectedResult = null)]
-        [TestCase("( )", ExpectedResult = null)]
-        //[TestCase(null, ExpectedResult = null)] // null will throw exception
-        public static object Test_Expression_SP(string input)
+        [TestCase(" ") ]
+        [TestCase("")  ] // string.Empty
+        [TestCase(";;")]
+        [TestCase(";") ]
+        [TestCase("()")]
+        [TestCase("( )")]
+        //[TestCase(null)] // null will throw exception
+        public static void Test_Expression_SP(string input)
         {
-            return Ink.Evaluate(input);
+            // nothing to evaluate answers the null of the language , not a missing reference
+            Assert.That(Ink.Evaluate(input).IsNull, Is.True, $"the expression [{input}] should evaluate to null");
         }
 
 
@@ -749,49 +668,34 @@
 
             var res = Ink.Evaluate(TestInput_Arithmetic_01);
 
-            if (res is InkValue inkValue)
-            {
-                Console.WriteLine(inkValue.ValueInt);
-                InkValue.Release(inkValue);
-            }
+                Console.WriteLine(res.ValueInt);
         }
 
-        ///////////////////////////////////////////////  Pool Contract Test ///////////////////////////////////////////
-
-        #region SP : Pool contract : a double release must be reported
+        #region SP : Value contract : a value is a copy , and a read never mutates the script
 
 
         [Test]
-        public static void Test_Pool_DoubleRelease_Is_Reported()
+        public static void Test_Value_IsACopy()
         {
-            var value = InkValue.Get();
+            var value = InkValue.Int(7);
 
-            InkValue.Release(value);
+            var copy = value;
 
-#if DEBUG
-            // a second release is a bug : the instance would be handed out twice afterwards
-            Assert.Throws<InvalidOperationException>(() => InkValue.Release(value));
-#endif
+            // a struct copies , so the two are independent by construction
+            Assert.That(copy.ValueInt, Is.EqualTo(7));
+            Assert.That(copy.ValueType, Is.EqualTo(TypeCode.Int32));
+        }
 
-            // cleanup code should not need its own null check
-            InkValue.Release(null);
 
-            // a released instance must never be handed out twice
-            var leased = new List<InkValue>();
+        [Test]
+        public static void Test_Value_DefaultIsNull()
+        {
+            var value = default(InkValue);
 
-            for (var i = 0 ; i < 64 ; i++)
-            {
-                var one = InkValue.Get();
-
-                Assert.That(leased.Contains(one), Is.False, "the pool must not hand out the same instance twice");
-
-                leased.Add(one);
-            }
-
-            foreach (var one in leased)
-            {
-                InkValue.Release(one);
-            }
+            Assert.That(value.IsNull,      Is.True);
+            Assert.That(value.ValueType,   Is.EqualTo(TypeCode.Empty));
+            Assert.That(value.ValueInt,    Is.Zero);
+            Assert.That(value.ValueString, Is.Null);
         }
 
 
@@ -807,7 +711,7 @@
             // temp objects of the outer call
             var ink = new UniInk();
 
-            ink.RegisterFunction("NEST", new InkFunction(_ => ink.Evaluate("1 + 1")));
+            ink.RegisterFunction("NEST", (_ => ink.Evaluate("1 + 1")));
 
             Assert.That(ink.Evaluate("NEST(1) + 3").GetResult_Int(), Is.EqualTo(5));
 
@@ -863,12 +767,12 @@
 
             var cards = new List<Card> { new() { ID = 1, Rarity = 2 }, new() { ID = 2, Rarity = 5 }, new() { ID = 3, Rarity = 2 } };
 
-            shared.RegisterVariable("Cards",  InkValue.GetObjectValue(cards));
-            shared.RegisterVariable("Rarity", InkValue.GetIntValue(5));
-            shared.RegisterFunction("SUM", new InkFunction(prms => InkValue.GetIntValue(
+            shared.RegisterVariable("Cards",  InkValue.Obj(cards));
+            shared.RegisterVariable("Rarity", InkValue.Int(5));
+            shared.RegisterFunction("SUM", (prms => InkValue.Int(
                                                                                         ((InkValue)prms[0]).ValueInt + ((InkValue)prms[1]).ValueInt + ((InkValue)prms[2]).ValueInt)));
-            shared.RegisterFunction("GET", new InkFunction(prms => InkValue.GetIntValue(((Card)((InkValue)prms[0]).ValueObject).Rarity)));
-            shared.RegisterFunction("FLT", new InkFunction(prms =>
+            shared.RegisterFunction("GET", (prms => InkValue.Int(((Card)((InkValue)prms[0]).ValueObject).Rarity)));
+            shared.RegisterFunction("FLT", (prms =>
             {
                 var source = (List<Card>)((InkValue)prms[0]).ValueObject;
                 var filter = (Predicate<object>)((InkValue)prms[1]).ValueObject;
@@ -882,7 +786,7 @@
                     }
                 }
 
-                return list;
+                return InkValue.Obj(list);
             }));
 
             Parallel.For(0, THREADS, thread =>
@@ -901,7 +805,6 @@
                         var flt  = shared.Evaluate("FLT(Cards, var c => GET(c, Rarity) == 2)");
                         var hits = ((List<Card>)flt.ValueObject).Count;
 
-                        InkValue.Release(flt);
 
                         if (sum != a + b + 1 + a || temp != 10 || hits != 2)
                         {
@@ -928,19 +831,11 @@
         [Test]
         public static void Test_Value_NullComparison_DoesNotThrow()
         {
-            // "value == null" is a legal C# pattern , it must not call Calculate on a null instance
-            var value = InkValue.GetIntValue(5);
+            // an expression that answers nothing is the null of the language , never a missing reference
+            var value = Ink.Evaluate("");
 
-            Assert.That((bool)(value == null), Is.False);
-            Assert.That((bool)(value != null), Is.True);
-
-            InkValue.Release(value);
-
-            InkValue left  = null;
-            InkValue right = null;
-
-            Assert.That((bool)(left == right), Is.True);
-            Assert.That((bool)(left != right), Is.False);
+            Assert.That(value.IsNull, Is.True);
+            Assert.That(value.ValueType, Is.EqualTo(TypeCode.Empty));
         }
         
         #endregion
@@ -987,11 +882,10 @@
         {
             var res = Ink.Evaluate(input);
 
-            Assert.That(res is null, Is.False, $"the expression [{input}] should not be evaluated to null");
+            Assert.That(res.IsNull, Is.False, $"the expression [{input}] should not be evaluated to null");
 
             var result = ToNumber(res!);
 
-            InkValue.Release(res);
 
             return result;
         }
@@ -1017,11 +911,10 @@
         {
             var res = Ink.Evaluate(input);
 
-            Assert.That(res is null, Is.False, $"the expression [{input}] should not be evaluated to null");
+            Assert.That(res.IsNull, Is.False, $"the expression [{input}] should not be evaluated to null");
 
-            var result = res!.ValueBool;
+            var result = res.ValueBool;
 
-            InkValue.Release(res);
 
             return result;
         }
@@ -1042,10 +935,9 @@
         {
             var res = Ink.Evaluate(input);
 
-            Assert.That(res is null, Is.False, $"the expression [{input}] should not be evaluated to null");
+            Assert.That(res.IsNull, Is.False, $"the expression [{input}] should not be evaluated to null");
             Assert.That(res!.ValueType, Is.EqualTo(expected));
 
-            InkValue.Release(res);
         }
 
 
@@ -1132,7 +1024,7 @@
         [Test]
         public static void Test_Error_IfStatement_IsInkSyntaxException()
         {
-            var exception = Assert.Throws<InkSyntaxException>(() => Ink.Evaluate_IfStatement("if ( 1 > 2 ) { return 1 } else"));
+            var exception = Assert.Throws<InkSyntaxException>(() => Ink.Evaluate("if ( 1 > 2 ) { return 1 } else"));
 
             Assert.That(exception.Message, Does.Contain("else branch is missing"));
             Assert.That(exception.Position, Is.EqualTo(26), "the position of the dangling else");
@@ -1149,12 +1041,11 @@
         public static void Test_Expression_IfStatement_WithCharCondition()
         {
             // the char literals used to swallow the following token , so "if('a'<'b')" could not be parsed at all
-            var result = Ink.Evaluate_IfStatement("if('a'<'b'){return 1}else{return 2}") as InkValue;
+            var result = Ink.Evaluate("if('a'<'b'){return 1}else{return 2}");
 
-            Assert.That(result is null,   Is.False, "the if statement should return a value");
-            Assert.That(result!.ValueInt, Is.EqualTo(1));
+            Assert.That(result.IsNull,     Is.False, "the if statement should return a value");
+            Assert.That(result.ValueInt,   Is.EqualTo(1));
 
-            InkValue.Release(result);
         }
 
 
@@ -1200,18 +1091,7 @@
                 + "  }                  ")]
         public static void Test_Expression_IfStatements(string input)
         {
-            var test = Ink.Evaluate_IfStatement(input);
-            if (test is InkValue value)
-            {
-#if DEBUG
-                Console.WriteLine(value.ValueInt); // each time , the result will be different
-#endif
-
-                InkValue.Release(value);
-            }
-#if DEBUG
-            Console.WriteLine(InkValue.ReleaseTime);
-#endif
+            Ink.Evaluate(input);
         }
 
 
@@ -1285,7 +1165,6 @@
 
             var result = value!.ValueInt;
 
-            InkValue.Release(value);
 
             return result;
         }
@@ -1299,7 +1178,6 @@
 
             var result = value!.ValueFloat;
 
-            InkValue.Release(value);
 
             return result;
         }
@@ -1314,7 +1192,6 @@
 
             var result = value!.ValueChar;
 
-            InkValue.Release(value);
 
             return result;
         }
@@ -1328,7 +1205,6 @@
 
             var result = value!.ValueString;
 
-            InkValue.Release(value);
 
             return result;
         }
@@ -1360,7 +1236,6 @@
 
             Assert.That(value!.ValueInt, Is.EqualTo(3));
 
-            InkValue.Release(value);
         }
 
 
@@ -1370,23 +1245,12 @@
         [TestCase("if ( 1 > 2 ) { return 1 } else if ( 3 > 4 ) { return 3 } else { return 4 }", ExpectedResult = 4)]
         public static int Test_Script_IfStatement(string input)
         {
-            var result = Ink.Evaluate_IfStatement(input);
-
-            if (result is InkValue value)
-            {
-                var answer = value.ValueInt;
-
-                InkValue.Release(value);
-
-                return answer;
-            }
-
-            return -1;
+            return Ink.Evaluate(input).ValueInt;
         }
 
 
         [Test]
-        public static void Test_Extension_EvaluateInt_ReleasesTheValue()
+        public static void Test_Extension_EvaluateInt()
         {
             Assert.That(Ink.EvaluateInt("1 + 2"), Is.EqualTo(3));
         }
@@ -1467,7 +1331,6 @@
                 }
             }
 
-            AssertPoolHasNoDuplicateInstances();
         }
 
 
@@ -1477,7 +1340,7 @@
             var ink = new UniInk();
 
             // a function that returns its argument unchanged : the result used to be released twice
-            ink.RegisterFunction("ID", new InkFunction(prms => prms[0]));
+            ink.RegisterFunction("ID", (prms => prms[0]));
 
             for (var i = 0 ; i < 100 ; i++)
             {
@@ -1487,33 +1350,201 @@
                 Assert.That(ink.Evaluate("var a = ID(5); a + 1").GetResult_Int(), Is.EqualTo(6));
             }
 
-            AssertPoolHasNoDuplicateInstances();
         }
 
 
-        /// <summary> Lease every pooled instance : the pool must never contain the same instance twice </summary>
-        private static void AssertPoolHasNoDuplicateInstances()
+        #endregion
+
+
+        #region 12.Zero allocation : locals , host calls , lambdas ; and a registration drops the compiled programs
+
+
+        /// <summary> Bytes the action allocates on this thread , measured after a warm up that compiles and fills the pools </summary>
+        private static long AllocatedBy(Action action, int runs = 1000)
         {
-            var pool   = InkEvalContext.Current.ValuePool;
-            var leased = new List<InkValue>(pool.Count);
+            for (var i = 0 ; i < 16 ; i++) action();
 
-            while (pool.Count > 0)
+            var before = GC.GetAllocatedBytesForCurrentThread();
+
+            for (var i = 0 ; i < runs ; i++) action();
+
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+
+        [Test]
+        public static void Test_ZeroAlloc_Evaluate()
+        {
+            var ink = new UniInk();
+
+            ink.RegisterVariable("hp", 100);
+            ink.RegisterFunction("ADD", (args => InkValue.Int(args.Int(0) + args.Int(1))));
+
+            // Evaluate compiles and runs in one call : the compiler and its buffers come from the pool of this
+            // thread , so repeating the call puts nothing into the garbage collector
+            Assert.That(ink.Evaluate("1 + 2 * 3").GetResult_Int(), Is.EqualTo(7));
+            Assert.That(AllocatedBy(() => ink.Evaluate("1 + 2 * 3").GetResult_Int()), Is.EqualTo(0));
+
+            Assert.That(AllocatedBy(() => ink.Evaluate("var a = 1; var b = 2; a + b").GetResult_Int()), Is.EqualTo(0), "a script with locals");
+            Assert.That(AllocatedBy(() => ink.Evaluate("ADD(ADD(1, 2), 3)").GetResult_Int()),      Is.EqualTo(0), "a host call");
+            Assert.That(AllocatedBy(() => ink.Evaluate("hp > 0").GetResult_Bool()),                Is.EqualTo(0), "a registered variable");
+            Assert.That(AllocatedBy(() => ink.Evaluate("if ( hp > 0 ) { return 1 } else { return 2 }").GetResult_Int()), Is.EqualTo(0), "an if statement");
+        }
+
+
+        [Test]
+        public static void Test_ZeroAlloc_Evaluate_Reentrant()
+        {
+            var ink = new UniInk();
+
+            ink.RegisterFunction("NEST", (_ => ink.Evaluate("1 + 1")));
+
+            Assert.That(ink.Evaluate("NEST(1) + 3").GetResult_Int(), Is.EqualTo(5));
+
+            // the inner call takes its own compiler from the pool , so it cannot disturb the outer one
+            Assert.That(AllocatedBy(() => ink.Evaluate("NEST(1) + 3").GetResult_Int()), Is.EqualTo(0));
+        }
+
+
+        [Test]
+        public static void Test_ZeroAlloc_Evaluate_OnlyTheScriptStringsAllocate()
+        {
+            var ink = new UniInk();
+
+            Assert.That(ink.Evaluate("\"a\" + \"b\"").GetResult_String(), Is.EqualTo("ab"));
+
+            // a concatenation builds a string : that is the one allocation an evaluation is allowed to make
+            Assert.That(AllocatedBy(() => ink.Evaluate("\"a\" + \"b\"").GetResult_String()), Is.GreaterThan(0));
+        }
+
+
+        [Test]
+        public static void Test_ZeroAlloc_ScriptWithLocals()
+        {
+            var ink = new UniInk();
+
+            // compiling allocates , running must not : the program is what a frame loop keeps
+            var program = ink.Compile("var a = 1; var b = 2; a + b");
+
+            Assert.That(program.Run().GetResult_Int(), Is.EqualTo(3));
+            Assert.That(AllocatedBy(() => program.Run().GetResult_Int()), Is.EqualTo(0));
+        }
+
+
+        [Test]
+        public static void Test_ZeroAlloc_FunctionCall()
+        {
+            var ink = new UniInk();
+
+            ink.RegisterFunction("ADD", (prms => InkValue.Int(((InkValue)prms[0]).ValueInt + ((InkValue)prms[1]).ValueInt)));
+
+            var program = ink.Compile("ADD(ADD(1, 2), 3)");
+
+            Assert.That(program.Run().GetResult_Int(), Is.EqualTo(6));
+            Assert.That(AllocatedBy(() => program.Run().GetResult_Int()), Is.EqualTo(0));
+        }
+
+
+        [Test]
+        public static void Test_ZeroAlloc_Lambda()
+        {
+            var ink  = new UniInk();
+            var item = new Card { ID = 1, Rarity = 2 };
+
+            ink.RegisterVariable("Item", InkValue.Obj(item));
+            ink.RegisterFunction("TEST", prms =>
             {
-                var value = InkValue.Get();
+                var predicate = (Predicate<object>)((InkValue)prms[0]).ValueObject;
+                var target    = ((InkValue)prms[1]).ValueObject;
 
-                foreach (var other in leased)
-                {
-                    Assert.That(ReferenceEquals(other, value), Is.False,
-                                "the pool must not hand out the same InkValue instance twice");
-                }
+                return InkValue.Bool(predicate(target));
+            });
 
-                leased.Add(value);
-            }
+            var program = ink.Compile("TEST(var x => 1 < 2, Item)");
 
-            foreach (var value in leased)
-            {
-                InkValue.Release(value);
-            }
+            Assert.That(program.Run().GetResult_Bool(), Is.True);
+            Assert.That(AllocatedBy(() => program.Run().GetResult_Bool()), Is.EqualTo(0), "the lambda delegate is built at compile time");
+        }
+
+
+        [Test]
+        public static void Test_ZeroAlloc_IfStatement()
+        {
+            var ink = new UniInk();
+
+            ink.RegisterVariable("hp", 100);
+
+            var program = ink.Compile("if ( hp > 0 ) { return 1 } else { return 2 }");
+
+            Assert.That(program.Run().GetResult_Int(), Is.EqualTo(1));
+            Assert.That(AllocatedBy(() => program.Run().GetResult_Int()), Is.EqualTo(0));
+        }
+
+
+        [Test]
+        public static void Test_ZeroAlloc_LongScript()
+        {
+            var ink = new UniInk();
+
+            // the shape the benchmark uses : a few hundred instructions
+            var program = ink.Compile(string.Join("+", System.Linq.Enumerable.Range(1, 100)));
+
+            Assert.That(program.Run().GetResult_Int(), Is.EqualTo(5050));
+            Assert.That(AllocatedBy(() => program.Run().GetResult_Int(), 100), Is.EqualTo(0));
+        }
+
+
+        [Test]
+        public static void Test_ZeroAlloc_StringConcatIsTheOnlyAllocation()
+        {
+            var ink = new UniInk();
+
+            var program = ink.Compile("\"Hello\" + \"World\"");
+
+            Assert.That(program.Run().GetResult_String(), Is.EqualTo("HelloWorld"));
+
+            // a concatenation builds a string , and that string is the result the caller asked for
+            Assert.That(AllocatedBy(() => program.Run().GetResult_String()), Is.GreaterThan(0));
+        }
+
+
+        [Test]
+        public static void Test_ZeroAlloc_LocalsDoNotLeakIntoTheNextRun()
+        {
+            var ink = new UniInk();
+
+            Assert.That(ink.Evaluate("var a = \"left over\"; a").GetResult_String(), Is.EqualTo("left over"));
+            Assert.That(ink.Evaluate("var b = 4; b * 2").GetResult_Int(),             Is.EqualTo(8));
+        }
+
+
+        [Test]
+        public static void Test_Compile_ReadsTheNameSpaceItWasGiven()
+        {
+            var ink   = new UniInk();
+            var moves = new List<string>();
+
+            ink.RegisterVariable("R", new InkVariable { Value = InkValue.Int(0), OnRead = _ => { moves.Add("R"); return InkValue.Int(0); } });
+
+            var split = ink.Compile("RR");
+
+            split.Run();
+
+            Assert.That(moves, Is.EqualTo(new[] { "R", "R" }), "RR reads as two R while only R is registered");
+
+            // a longer name appears : the program the caller already holds keeps the split it was compiled with ,
+            // and a fresh compile sees the new name . There is no cache to invalidate , the caller decides .
+            ink.RegisterVariable("RR", new InkVariable { Value = InkValue.Int(0), OnRead = _ => { moves.Add("RR"); return InkValue.Int(0); } });
+
+            moves.Clear();
+            split.Run();
+
+            Assert.That(moves, Is.EqualTo(new[] { "R", "R" }), "a held program is a snapshot");
+
+            moves.Clear();
+            ink.Compile("RR").Run();
+
+            Assert.That(moves, Is.EqualTo(new[] { "RR" }), "a fresh compile sees the name that was added later");
         }
 
 

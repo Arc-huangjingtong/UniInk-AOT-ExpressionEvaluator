@@ -1,0 +1,13 @@
+Red|RRR|RRR
+Blue|LLL|LLL
+Red|RDL|RDL
+Blue|LLD|LLD
+Red|LLL|LLL
+Blue|RRR|RRR
+Red|URR|URR
+Blue|RRU|RRU
+Red|RRR|RRR
+Blue|UUU|UUU
+Red|ULL|ULL
+Blue|LLL|LLL
+Red|LLL|LLL

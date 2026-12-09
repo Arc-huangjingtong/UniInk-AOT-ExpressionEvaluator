@@ -15,6 +15,14 @@ namespace Arc.UniInk.Sample.Sokoban.App
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
+                if (Program.DuelDemoRequested)
+                {
+                    desktop.MainWindow = new DuelWindow();
+                    base.OnFrameworkInitializationCompleted();
+
+                    return;
+                }
+
                 var window = new MainWindow();
 
                 desktop.MainWindow = window;

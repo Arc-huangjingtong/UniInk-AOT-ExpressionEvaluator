@@ -23,7 +23,7 @@ namespace YourGame
         private void Awake()
         {
             // the cell is owned by the interpreter , the setter mirrors every assignment into hp
-            ink.RegisterVariable("hp", InkValue.SetSetter(InkValue.GetIntValue(hp), value => hp = value.ValueInt));
+            ink.RegisterVariable("hp", new InkVariable { Value = InkValue.Int(hp), OnWrite = value => hp = value.ValueInt });
         }
 
         private void Start()
@@ -35,12 +35,12 @@ namespace YourGame
             Debug.Log($"[UniInk] the script wrote hp back : {hp}");   // 90
         }
 
-        /// <summary> Read with a typed getter : it returns the instance to the pool for you </summary>
+        /// <summary> Read with a typed getter : a value is a struct , so there is nothing to release </summary>
         private void EvaluateToLog(string source)
         {
             var value = ink.Evaluate(source);
 
-            if (value is null)
+            if (value.IsNull)
             {
                 Debug.LogWarning("[UniInk] empty expression");
 
@@ -49,13 +49,11 @@ namespace YourGame
 
             try
             {
-                // GetResult_Int throws when the type is not Int32 and keeps the value alive ,
-                // so release it in that case instead of leaking the instance
+                // GetResult_Int throws when the type is not Int32 ; the value itself is a copy
                 Debug.Log($"[UniInk] {source} = {value.GetResult_Int()}");
             }
             catch (InkSyntaxException exception)
             {
-                InkValue.Release(value);
                 Debug.LogWarning($"[UniInk] {exception.Message} ( at {exception.Position} )");
             }
         }

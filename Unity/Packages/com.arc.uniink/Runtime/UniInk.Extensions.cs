@@ -4,14 +4,14 @@ namespace Arc.UniInk
     /*==================================================  SUMMARY  ===================================================*/
     /* Title    :  UniInk_Extensions (https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator)            */
     /* Author   :  Arc (https://github.com/Arc-huangjingtong)                                                         */
-    /* Version  :  2.0.0                                                                                              */
+    /* Version  :  3.0.0                                                                                              */
     /* Licence  :  MIT (https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/blob/main/LICENSE)        */
     /* Desc     :  The tools a project does not always need : strip the comments of a source , read a typed result    */
     /* ============================================================================================================== */
 
     /*===================================================  GUIDE  ====================================================*/
     /* This file is optional . UniInk.cs evaluates an expression and a script on its own ; everything below is the    */
-    /* convenience layer 1.4 shipped beside it , split out again so a project that only evaluates does not carry it .  */
+    /* convenience layer beside it , kept separate so a project that only evaluates does not have to carry it .       */
     /*                                                                                                                */
     /*    // 1.1 read a typed result , null when the type does not match                                              */
     /*    var age  = ink.EvaluateInt("25 + 5");        // int?     -> 30                                              */
@@ -38,32 +38,22 @@ namespace Arc.UniInk
         /// <param name="ink"> the evaluator </param>
         /// <param name="expression"> the expression or script to evaluate </param>
         /// <returns> the value , or null when the result is not an int </returns>
-        /// <remarks> The <see cref="InkValue"/> is released internally , so the caller owns nothing </remarks>
         public static int? EvaluateInt(this UniInk ink, string expression)
         {
-            if (ink.Evaluate(expression) is not { ValueType: TypeCode.Int32 } value) return null;
+            var value = ink.Evaluate(expression);
 
-            var result = value.ValueInt;
-
-            InkValue.Release(value);
-
-            return result;
+            return value.ValueType is TypeCode.Int32 ? value.ValueInt : null;
         }
 
         /// <summary> Evaluate an expression that must answer a bool </summary>
         /// <param name="ink"> the evaluator </param>
         /// <param name="expression"> the expression or script to evaluate </param>
         /// <returns> the value , or null when the result is not a bool </returns>
-        /// <remarks> The <see cref="InkValue"/> is released internally , so the caller owns nothing </remarks>
         public static bool? EvaluateBool(this UniInk ink, string expression)
         {
-            if (ink.Evaluate(expression) is not { ValueType: TypeCode.Boolean } value) return null;
+            var value = ink.Evaluate(expression);
 
-            var result = value.ValueBool;
-
-            InkValue.Release(value);
-
-            return result;
+            return value.ValueType is TypeCode.Boolean ? value.ValueBool : null;
         }
 
         /**************************************************  Helper  **************************************************/
@@ -72,7 +62,7 @@ namespace Arc.UniInk
         /// <param name="script"> the source to clean </param>
         /// <returns> the source without its comments </returns>
         /// <remarks> The engine does not need this : the lexer steps over a comment while it reads . </remarks>
-        public static string RemoveComments(string script)
+        public static string RemoveComments(this string script)
         {
             var builder  = new System.Text.StringBuilder(script.Length);
             var inString = false;

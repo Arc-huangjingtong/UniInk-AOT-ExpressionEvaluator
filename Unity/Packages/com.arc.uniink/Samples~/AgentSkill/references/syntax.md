@@ -40,7 +40,7 @@ A **script** is a sequence of statements separated by `;` :
 var a = 1; var b = 2; a + b
 ```
 
-`if` ( same file since 2.0 ) :
+`if` ( compiled to jumps , no companion file ) :
 
 ```
 if ( condition ) { return value }

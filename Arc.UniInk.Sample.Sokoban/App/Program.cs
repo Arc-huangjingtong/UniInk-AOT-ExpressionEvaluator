@@ -17,6 +17,12 @@ namespace Arc.UniInk.Sample.Sokoban.App
         {
             // --list / --ask / --play / --script / --solve run headless , so an agent can play without a window
             if (ConsolePlayer.TryRun(args)) return;
+            if (DuelPlayer.TryRun(args)) return;
+
+            if (args.Length > 0 && args[0] == "--duel-demo")
+            {
+                DuelDemoRequested = true;
+            }
 
             if (args.Length > 2 && args[0] == "--replay")
             {
@@ -28,6 +34,8 @@ namespace Arc.UniInk.Sample.Sokoban.App
 
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
+
+        public static bool DuelDemoRequested { get; private set; }
 
         public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
     }

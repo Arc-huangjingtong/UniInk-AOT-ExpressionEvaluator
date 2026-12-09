@@ -20,7 +20,7 @@ one channel and forgetting the others, so the rules below are about keeping them
 
 ```
 Arc.UniInk/               the library ( netstandard2.0 + netstandard2.1 )
-  UniInk.cs               the whole evaluator : lexer , compiler , machine , value , API
+  UniInk.cs               the whole evaluator : value , variable , compiler ( which also scans ) , machine , API
 Arc.UniInk.Tests/         NUnit , the only test project
 Arc.UniInk.Benchmark/     BenchmarkDotNet , NOT a test project anymore
   Legacy/                 the 1.4 engine as a copy , namespace Arc.UniInk.Legacy , A/B only
@@ -39,14 +39,13 @@ Tools/                    sync-unity-package.sh , make-unitypackage.py , check-s
 ```bash
 dotnet build Arc.UniInk.sln -c Release
 dotnet test  Arc.UniInk.Tests/Arc.UniInk.Tests.csproj -c Release
-dotnet test  Arc.UniInk.Tests/Arc.UniInk.Tests.csproj -c Debug     # pool contract assertions
+dotnet test  Arc.UniInk.Tests/Arc.UniInk.Tests.csproj -c Debug     # value contract assertions
 bash Tools/sync-unity-package.sh --check                          # UPM copy + version + .meta
 python3 Tools/check-skills.py                                     # skills , links and the UPM copy
 dotnet run -c Release --project Arc.UniInk.Benchmark              # full BDN suite , ~2 min
 ```
 
-**Always run Release *and* Debug tests** : the double release detection and the pool contract
-assertions are `#if DEBUG`.
+**Always run Release *and* Debug tests** : some contract assertions are `#if DEBUG`.
 
 ## Rules
 
@@ -59,9 +58,10 @@ assertions are `#if DEBUG`.
    copies it into `package.json` , and the release workflow rewrites it from the tag.
 4. **Line budget** : `UniInk.cs` must stay under 3 000 lines including comments. Prefer deleting
    noise over compressing documentation.
-5. **Zero allocation is a contract.** Any change on the evaluation path must keep the benchmark at
-   `Allocated -` . `InkValue` comes from a per-thread pool ; anything you take must be released
-   ( `GetResult_*` , `InkValue.Release` ) , including copies that only exist to be discarded.
+5. **Zero allocation is a contract.** `Test_ZeroAlloc_*` and the benchmark must both stay at 0 B for
+   `Evaluate` and for `Run` . The compiler , its buffers and the instruction arrays come from a per thread
+   pool ; `InkValue` is a struct and `InkArgs` is a window on the stack . Danger signs : a `List` per call ,
+   a boxed literal , a `Substring` of the source per call .
 6. **No reflection, no `Reflection.Emit`, no `RegexOptions.Compiled`** — the target is IL2CPP.
 7. **Errors are `InkSyntaxException`** with `Position` and `Expression` . Do not let
    `DivideByZeroException` / `ArgumentException` / `NullReferenceException` escape the evaluator.
@@ -94,9 +94,9 @@ assertions are `#if DEBUG`.
 
 ## Traps found the hard way
 
-- a pooled `InkValue` discarded without `Release` shows up as `Allocated` in BDN days later
-- `ProcessList` **copies** the result ; the copy belongs to the caller
-- the `if` path once leaked one value per branch and cloned every `return`
-- `InkValue.Release` did not clear the getter / setter delegates , keeping owners alive
+- a `List<object>` of arguments per call shows up as `Allocated` in BDN
+- the machine stack must be cleared in `finally` : the arrays outlive the run , and the next script would
+  read a local left over by the previous one
+- a getter that fires before the run makes both arms of an `if` run ; call it where the name is read instead
 - Unity refuses assets in a package without `.meta` ( "immutable folder" ) , including `package.json`
 - a git URL dependency in Unity caches : after a fix the user must `Reinstall` the package

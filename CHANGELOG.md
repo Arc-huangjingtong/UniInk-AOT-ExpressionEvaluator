@@ -4,46 +4,85 @@ All notable changes to **UniInk** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0] - unreleased
+## [3.0.0] - 2026-12-09
 
-The engine is replaced. The language , the public surface and the single file design stay ; what runs underneath is
-a compiler and a stack machine instead of a token table with an operator scan.
+The pool is gone. `InkValue` is a struct , so a value is three words , a copy is a copy , and there is nothing
+to release . That is the whole change ; everything else follows from it .
 
-### Changed
+### Breaking
 
-- the value stack holds a **struct** (`InkSlot`) instead of pooled cells : arithmetic never touches the pool , an
-  `InkValue` is only built where the API needs one (a registered variable , a host function , the result)
-- the compiler knows the stack depth , so the machine no longer tracks it , and `int op int` has a fast path that
-  skips the operator helper
-- `UniInk.cs` reads the source once , emits instructions and evaluates them in a switch loop. Variables and
-  functions become slot numbers at compile time , constants are folded as they appear , and a program is cached by
-  its source , so a rule evaluated every frame is compiled once
-- `if` / `else` is compiled to jumps in the core file , so `Evaluate_IfStatement` no longer needs a companion file
-- `UniInk.Extensions.cs` is optional again and keeps the tools a project does not always need : `RemoveComments`
-  and the typed `EvaluateInt` / `EvaluateBool` , which return `null` when the type does not match , as 1.4 did
-- 2 213 lines across two files against 3 099 in 1.4 , comments included ( −29 % ) ; the core is 2 067
+- `InkValue` is a **readonly struct** : `InkValue.Release` , `InkValue.Get` , `InkEvalContext` and the pool are
+  gone . A result is copied or stored , never handed back
+- the fields are read only properties now : `ValueType` , `ValueInt` , `ValueFloat` , `ValueDouble` ,
+  `ValueBool` , `ValueChar` , `ValueString` , `ValueObject` all still read the same , but nothing writes them
+- `GetResult_*` still throws on a type mismatch , it just no longer releases anything
+- the factories are short : `InkValue.Int` , `Float` , `Double` , `Bool` , `Char` , `Text` , `Obj` , `Null`
+- a getter or a setter belongs to a cell , not to a value : `InkValue.SetGetter` / `SetSetter` are replaced by
+  `InkVariable` (`Value` , `OnRead` , `OnWrite`) , and `RegisterVariable` takes the cell
+  (`ink.RegisterVariable("hp", 100)` still works , the cell is built by an implicit conversion)
+- a host function receives `InkArgs` instead of `IList<object>` and answers an `InkValue` :
+  `ink.RegisterFunction("SUM", args => InkValue.Int(args.Int(0) + args.Int(1)))` . The wrapper type
+  `InkFunction` is gone , the delegate is registered as it is . No cast , no boxing , no `List<object>`
+- `Evaluate_IfStatement` answers `InkValue` like `Evaluate` does
+- an empty expression answers `InkValue.Null` instead of a null reference ; ask `IsNull`
+
+### Fixed
+
+- a getter now runs where the name is **read** , not once per occurrence before the first instruction . Only the
+  arm of an `if` that actually runs fires its action , so `if ( BOX_AT( right ) ) { return R } else { return D }`
+  queues one move instead of two
 
 ### Performance
 
-Same machine , same `Arc.UniInk.Benchmark` , both engines in one process ( the 1.4 engine now lives in
-`Arc.UniInk.Benchmark/References/UniInk.Legacy/` as the A/B reference ) :
+Same machine , same `Arc.UniInk.Benchmark` . Two rows , because compiling and running are different shapes :
 
-| Row | 1.4 | 2.0 | |
-|---|---|---|---|
-| `TEST_Arithmetic__UniInk_2_0` | 99.065 us | 2.311 us | 42.9x |
-| `TEST_IfStatement__UniInk_2_0` | 103.733 us | 0.458 us | 226x |
-| allocated | 0 B | 0 B | |
+| Row | Mean | Allocated |
+|---|---|---|
+| evaluate ( `Compile` + `Run` per call ) | 11.484 us | **0 B** |
+| run only ( a program compiled once ) | 1.972 us | **0 B** |
+| ParsecSharp | 267.991 us | 1.69 MB |
+| CodingSeb.ExpressionEvaluator | 618.269 us | 2.18 MB |
+| Sprache.Calc | 713.715 us | 4.42 MB |
+
+Against the previous engine , a rule compiled and run on every call goes from 102.336 us to 11.484 us ( 8.9x ) , and
+a program compiled once runs in 1.972 us against 94.896 us ( 48x ) .
+
+### A one-off evaluation allocates nothing
+
+`Evaluate` takes a compiler , its buffers and its instruction arrays from the pool of the calling thread and gives
+them back before it returns , so a repeated call puts nothing into the garbage collector except the strings the
+script itself builds . Nothing of this reaches the caller : `InkValue` is a struct and there is no release call .
+The same work removed the last allocations left in the compile path :
+
+- the instruction buffer used to be `new List<InkOp>(64)` , 2 KB of garbage even for `1+2`
+- every integer literal went through `source.Substring` before `int.Parse`
+- the lexeme carried its literal in an `object` , so every number was boxed
+- a name was materialised with `Substring` on every evaluation ; the range is now hashed in place and the text is
+  interned once
+
+### Changed
+
+- **there is no compile cache any more** : `UniInk.Compile(source)` answers an `InkProgram` the caller keeps , and
+  `InkProgram.Run()` executes it . `Evaluate` compiles and runs in one call , reusing the compiler of this thread , so
+  a one-off expression costs nothing but the strings it builds ; a rule touched every frame is compiled once and
+  `Run` many times . `ClearCache` is gone with the cache
+- a program is a snapshot of the name space it was compiled with , so registering a name no longer has to
+  invalidate anything
+- `InkProgram` is public and holds no state : one instance may be run from several threads at once
+- the machine no longer takes the interpreter : variables and functions are already baked into the instructions
 
 ### Removed
 
-These existed for 1.4 and had no job left in 2.0 :
+These existed for 1.4 and had no job left :
 
 - `InkOperator` : the public operator table was the engine's own data structure , nothing in the repository used it
 - `InkSyntaxList` and its family : `CompileLexerAndFill` , `ExecuteProcess` , `ExecuteProcess_IfStatement` ,
-  `ReleaseInkSyntaxList` , `Recover` . A source is compiled on first use and cached , so there is no handle to keep
+  `ReleaseInkSyntaxList` , `Recover` . `Compile` answers an `InkProgram` that runs itself , so the handle and the
+  four calls around it became one type
+- `ClearCache` , `InkEvalContext` , `InkValue.Get` , `InkValue.Release` and the pool : the value is a struct
 - the operator overloads of `InkValue` ( `+ - * / % < > <= >= == != !` ) and the implicit conversions to
-  `int` / `float` / `double` / `bool` / `char` / `string` : `GetResult_*` is the way to read a value , and the
-  operators allocated a pooled cell per call
+  `int` / `float` / `double` / `bool` / `char` / `string` : `GetResult_*` is the way to read a value , and each
+  operator allocated a cell
 - `InkValue.Clone` , `InkValue.CopyInto` , the `Equals` / `GetHashCode` overrides ( identity is the default of a
   class ) , the write only `DontRelease` and `IsIsSetter` flags and the never incremented `GetTime` counter
 - the `UniInk( IDictionary<string , InkValue> )` constructor and the `Evaluate( source , start , end )` slice
@@ -52,10 +91,14 @@ These existed for 1.4 and had no job left in 2.0 :
 
 ### Fixed
 
-- a getter fires once per occurrence of the name , so `RR` queues two moves , and a cached program replays its
-  getters on every run
 - an identifier that is not registered is split into the longest registered prefix , so `RR` reads as two `R`
+- a getter runs where the name is read , not once per occurrence before the first instruction , so only the arm of
+  an `if` that actually runs fires its action
 - `GetResult_*` reports a wrong result type instead of returning `0`
+- a script with `var` locals allocated two arrays per run : the locals now live in a per thread frame , reused
+  like the value stack , so a compiled script with `var` is 0 B per run
+- a host function call allocated a `List<object>` per call : the arguments are now a window on the value stack
+- a lambda built a new `Predicate<object>` per run : the compiler builds it once with the body
 
 ## [1.4.0] - 2026-11-28
 
@@ -213,7 +256,7 @@ These existed for 1.4 and had no job left in 2.0 :
 
 - NuGet packaging and the first published workflow
 
-[2.0.0]: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/compare/ver1.4...HEAD
+[3.0.0]: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/compare/ver1.4...ver3.0
 [1.4.0]: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/compare/ver1.3.6...ver1.4
 [1.3.6]: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/compare/ver1.3.5...ver1.3.6
 [1.3.5]: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator/compare/ver1.3...ver1.3.5

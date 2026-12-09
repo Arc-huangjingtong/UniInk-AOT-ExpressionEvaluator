@@ -27,7 +27,7 @@ point one symlink at `.agents/skills` — nothing needs to be copied .
 ```bash
 dotnet build Arc.UniInk.sln -c Release
 dotnet test  Arc.UniInk.Tests/Arc.UniInk.Tests.csproj -c Release
-dotnet test  Arc.UniInk.Tests/Arc.UniInk.Tests.csproj -c Debug     # pool contract assertions
+dotnet test  Arc.UniInk.Tests/Arc.UniInk.Tests.csproj -c Debug     # value contract assertions
 bash Tools/sync-unity-package.sh --check                          # the UPM copy , its version and its .meta files
 python3 Tools/check-skills.py                                     # the skills and their discovery links
 ```
@@ -39,5 +39,7 @@ python3 Tools/check-skills.py                                     # the skills a
   and must stay out of the package
 - edit `Arc.UniInk/*.cs` , never `Unity/Packages/com.arc.uniink/Runtime/*.cs` — that directory is a copy
 - no reflection , no `Reflection.Emit` , no `RegexOptions.Compiled` : the target is IL2CPP
-- keep the evaluation path at 0 B per evaluation ; release every `InkValue` you take
+- keep the evaluation path at 0 B per evaluation , `Evaluate` included : the compiler and its buffers come from a
+  per thread pool , `InkValue` is a struct and `InkArgs` is a window on the stack — no `List` , no boxing , no
+  `Substring` per call . `Test_ZeroAlloc_*` pins it
 - commits and pushes need the owner's explicit approval

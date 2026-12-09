@@ -203,7 +203,7 @@ namespace Arc.UniInk.Sample.Sokoban.App
 
                 try
                 {
-                    var value = ink.Evaluate_IfStatement(expression) as Arc.UniInk.InkValue;
+                    var value = ink.Evaluate(expression);
 
                     Console.WriteLine($"  ask  {expression}");
                     Console.WriteLine($"  back {Describe(value)}");
@@ -218,7 +218,7 @@ namespace Arc.UniInk.Sample.Sokoban.App
 
         private static string Describe(Arc.UniInk.InkValue value)
         {
-            if (value is null) return "null";
+            if (value.IsNull) return "null";
 
             return value.ValueType switch
             {

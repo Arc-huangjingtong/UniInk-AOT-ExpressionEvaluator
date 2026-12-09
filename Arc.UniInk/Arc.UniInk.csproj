@@ -20,7 +20,7 @@
     <PropertyGroup>
         <PackageId>Arc.UniInk</PackageId>
         <Title>UniInk - AOT Expression Evaluator</Title>
-        <Version>2.0.0</Version>
+        <Version>3.0.0</Version>
         <!-- the assembly and file version follow <Version> : one place to bump -->
         <AssemblyVersion>$(Version)</AssemblyVersion>
         <FileVersion>$(Version)</FileVersion>

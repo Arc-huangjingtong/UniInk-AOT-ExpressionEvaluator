@@ -71,16 +71,16 @@ namespace Arc.UniInk.Sample.Sokoban.Core
         {
             var ink = new Ink();
 
-            ink.RegisterVariable("px"    , InkValue.GetIntValue(game.PlayerX));
-            ink.RegisterVariable("py"    , InkValue.GetIntValue(game.PlayerY));
-            ink.RegisterVariable("steps" , InkValue.GetIntValue(game.Steps));
-            ink.RegisterVariable("pushes", InkValue.GetIntValue(game.Pushes));
-            ink.RegisterVariable("solved", InkValue.GetIntValue(game.Solved ? 1 : 0));
+            ink.RegisterVariable("px"    , InkValue.Int(game.PlayerX));
+            ink.RegisterVariable("py"    , InkValue.Int(game.PlayerY));
+            ink.RegisterVariable("steps" , InkValue.Int(game.Steps));
+            ink.RegisterVariable("pushes", InkValue.Int(game.Pushes));
+            ink.RegisterVariable("solved", InkValue.Int(game.Solved ? 1 : 0));
 
-            ink.RegisterVariable("up"   , InkValue.GetIntValue((int)Direction.Up));
-            ink.RegisterVariable("right", InkValue.GetIntValue((int)Direction.Right));
-            ink.RegisterVariable("down" , InkValue.GetIntValue((int)Direction.Down));
-            ink.RegisterVariable("left" , InkValue.GetIntValue((int)Direction.Left));
+            ink.RegisterVariable("up"   , InkValue.Int((int)Direction.Up));
+            ink.RegisterVariable("right", InkValue.Int((int)Direction.Right));
+            ink.RegisterVariable("down" , InkValue.Int((int)Direction.Down));
+            ink.RegisterVariable("left" , InkValue.Int((int)Direction.Left));
 
             // action getters : naming R / L / U / D asks the host to move that way once this turn ends .
             // A getter runs when the name is parsed , so the last action named in the policy wins .
@@ -99,13 +99,13 @@ namespace Arc.UniInk.Sample.Sokoban.Core
                 ink.RegisterVariable("L", Action(Direction.Left));
             }
 
-            ink.RegisterFunction("WALL"    , new InkFunction(args => Bool(game.IsWall(Int(args, 0), Int(args, 1)))));
-            ink.RegisterFunction("BOX"     , new InkFunction(args => Bool(game.HasBox(Int(args, 0), Int(args, 1)))));
-            ink.RegisterFunction("GOAL"    , new InkFunction(args => Bool(game.IsGoal(Int(args, 0), Int(args, 1)))));
-            ink.RegisterFunction("FREE"    , new InkFunction(args => Bool(IsFree(Int(args, 0), Int(args, 1)))));
-            ink.RegisterFunction("CAN_MOVE", new InkFunction(args => Bool(game.CanMove(DirectionOf(args)))));
-            ink.RegisterFunction("BOX_AT"  , new InkFunction(args => Bool(HasBoxAt(DirectionOf(args)))));
-            ink.RegisterFunction("GOAL_AT" , new InkFunction(args => Bool(HasGoalAt(DirectionOf(args)))));
+            ink.RegisterFunction("WALL"    , (args => Bool(game.IsWall(args.Int(0), args.Int(1)))));
+            ink.RegisterFunction("BOX"     , (args => Bool(game.HasBox(args.Int(0), args.Int(1)))));
+            ink.RegisterFunction("GOAL"    , (args => Bool(game.IsGoal(args.Int(0), args.Int(1)))));
+            ink.RegisterFunction("FREE"    , (args => Bool(IsFree(args.Int(0), args.Int(1)))));
+            ink.RegisterFunction("CAN_MOVE", (args => Bool(game.CanMove(DirectionOf(args)))));
+            ink.RegisterFunction("BOX_AT"  , (args => Bool(HasBoxAt(DirectionOf(args)))));
+            ink.RegisterFunction("GOAL_AT" , (args => Bool(HasGoalAt(DirectionOf(args)))));
 
             return ink;
         }
@@ -130,9 +130,9 @@ namespace Arc.UniInk.Sample.Sokoban.Core
             try
             {
                 // the policy may use if / else , compiled to jumps by UniInk.cs
-                var value = ink.Evaluate_IfStatement(policy) as InkValue;
+                var value = ink.Evaluate(policy);
 
-                if (value is null)
+                if (value.IsNull)
                 {
                     return TurnResult.Fail("the policy returned nothing");
                 }
@@ -159,18 +159,15 @@ namespace Arc.UniInk.Sample.Sokoban.Core
         }
 
         /// <summary> A getter cell : reading the name records the direction and reports whether it is legal </summary>
-        private InkValue Action(Direction direction)
+        private InkVariable Action(Direction direction) => new()
         {
-            var cell = InkValue.GetIntValue(0);
-
-            return InkValue.SetGetter(cell, value =>
+            OnRead = _ =>
             {
                 moves.Add(direction);
 
-                value.ValueType = TypeCode.Int32;
-                value.ValueInt  = game.CanMove(direction) ? 1 : 0;
-            });
-        }
+                return InkValue.Int(game.CanMove(direction) ? 1 : 0);
+            }
+        };
 
         private bool IsFree(int x, int y) => !game.IsWall(x, y) && !game.HasBox(x, y);
 
@@ -188,9 +185,7 @@ namespace Arc.UniInk.Sample.Sokoban.Core
             return game.IsGoal(x, y);
         }
 
-        private static int Int(List<object> args, int index) => ((InkValue)args[index]).ValueInt;
-
-        private static Direction DirectionOf(List<object> args) => Int(args, 0) switch
+        private static Direction DirectionOf(InkArgs args) => args.Int(0) switch
         {
             0 => Direction.Up
           , 1 => Direction.Right
@@ -198,6 +193,6 @@ namespace Arc.UniInk.Sample.Sokoban.Core
           , _ => Direction.Left
         };
 
-        private static InkValue Bool(bool value) => InkValue.GetBoolValue(value);
+        private static InkValue Bool(bool value) => InkValue.Bool(value);
     }
 }

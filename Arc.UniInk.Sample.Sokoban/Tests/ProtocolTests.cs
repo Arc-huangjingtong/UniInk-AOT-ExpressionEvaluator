@@ -80,15 +80,15 @@ namespace Arc.UniInk.Sample.Sokoban.Tests
         }
 
         [Test]
-        public void BothArmsQueueTheirAction()
+        public void OnlyTheTakenArmQueuesItsAction()
         {
-            // both arms are parsed before the condition is evaluated , so R and D both run and D wins
+            // a getter runs where the name is read , so only the arm that runs queues a move
             var protocol = new Protocol(NewGame());
             var turn     = protocol.Evaluate("if ( BOX_AT( right ) ) { return R } else { return D }");
 
             Assert.That(turn.Ok, Is.True, turn.Error);
             Assert.That(turn.FromAction, Is.True);
-            Assert.That(turn.Moves, Is.EqualTo(new[] { Direction.Right, Direction.Down }), "both arms queue their action");
+            Assert.That(turn.Moves, Is.EqualTo(new[] { Direction.Right }), "only the taken arm queues its action");
         }
 
         [Test]

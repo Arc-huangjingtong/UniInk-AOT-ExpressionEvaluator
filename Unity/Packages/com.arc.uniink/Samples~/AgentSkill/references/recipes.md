@@ -5,7 +5,7 @@ Each recipe is a complete , tested expression. Variables and functions in **bold
 ## Damage with a configurable formula
 
 ```csharp
-ink.RegisterVariable("atk", InkValue.GetIntValue(10));     // a cell you update as the game runs
+ink.RegisterVariable("atk", InkValue.Int(10));     // a cell you update as the game runs
 ink.Evaluate("atk * 2 + 5");                       // -> int
 ```
 
@@ -27,8 +27,8 @@ var tier = ink.EvaluateInt(
 ## Boolean guard over registered values
 
 ```csharp
-ink.RegisterVariable("hp",     InkValue.GetIntValue(100));
-ink.RegisterVariable("shield", InkValue.GetIntValue(0));
+ink.RegisterVariable("hp",     InkValue.Int(100));
+ink.RegisterVariable("shield", InkValue.Int(0));
 
 var alive = ink.Evaluate("hp > 0 && shield >= 0");    // bool
 ```
@@ -39,25 +39,25 @@ The expression language has no member access , so a "property" is a registered *
 own function maps to a field ( the idiom used by this project's tests ) :
 
 ```csharp
-ink.RegisterVariable("Rarity", InkValue.GetIntValue(5));   // selector ids , any stable numbers
-ink.RegisterVariable("ID",     InkValue.GetIntValue(0));
+ink.RegisterVariable("Rarity", InkValue.Int(5));   // selector ids , any stable numbers
+ink.RegisterVariable("ID",     InkValue.Int(0));
 
-ink.RegisterVariable("Config", InkValue.GetObjectValue(cards));
+ink.RegisterVariable("Config", InkValue.Obj(cards));
 
-ink.RegisterFunction("GET", new InkFunction(args =>
+ink.RegisterFunction("GET", args =>
 {
     var card     = (Card)((InkValue)args[0]).ValueObject;
     var selector = ((InkValue)args[1]).ValueInt;
 
-    return InkValue.GetIntValue(selector switch
+    return InkValue.Int(selector switch
     {
         0 => card.ID
       , 5 => card.Rarity
       , _ => 0
     });
-}));
+});
 
-ink.RegisterFunction("FLT", new InkFunction(args =>
+ink.RegisterFunction("FLT", args =>
 {
     var source = (List<Card>)((InkValue)args[0]).ValueObject;
     var filter = (Predicate<object>)((InkValue)args[1]).ValueObject;
@@ -68,8 +68,8 @@ ink.RegisterFunction("FLT", new InkFunction(args =>
         if (filter(card)) hit.Add(card);
     }
 
-    return InkValue.GetObjectValue(hit);
-}));
+    return InkValue.Obj(hit);
+});
 
 // finds the card with Rarity == 2 && ID == 1
 ink.Evaluate("FLT( Config , var c => GET( c , Rarity ) == 2 && GET( c , ID ) == 1 )");
@@ -92,7 +92,7 @@ the old value .
 ```csharp
 private int health = 100;
 
-ink.RegisterVariable("hp", InkValue.SetSetter(InkValue.GetIntValue(0), value => health = value.ValueInt));
+ink.RegisterVariable("hp", new InkVariable { Value = InkValue.Int(0), OnWrite = value => health = value.ValueInt });
 
 ink.Evaluate("hp = 100 - 30");     // health becomes 70
 ```
@@ -100,31 +100,30 @@ ink.Evaluate("hp = 100 - 30");     // health becomes 70
 ## Read a value that must be fresh on every use
 
 ```csharp
-ink.RegisterVariable("time", InkValue.SetGetter(InkValue.GetDoubleValue(0), value =>
+ink.RegisterVariable("time", new InkVariable
 {
-    value.ValueType   = TypeCode.Double;
-    value.ValueDouble = Time.time;      // evaluated every time the name is referenced
-}));
+    OnRead = _ => InkValue.Double(Time.time)   // runs every time the name is read
+});
 
 ink.Evaluate("time > 5.0");            // bool
 ```
 
 ## Evaluate the same expression many times
 
-Nothing to do : the engine compiles a source the first time it sees it and caches the instructions by the source
-string , so the loop below lexes once and runs instructions 999 more times .
+Compile once , run many . `Evaluate` compiles on every call , so a rule a frame touches is compiled at load time
+and the program is what the loop keeps :
 
 ```csharp
+var rule = ink.Compile("hp > 0");      // once , at load time
+
 for (var i = 0 ; i < 1000 ; i++)
 {
-    var value = ink.Evaluate(expression);
-
-    var r = value.GetResult_Int();     // releases the result
+    var ok = rule.Run().GetResult_Bool();   // no allocation , no parsing
 }
 ```
 
-`ClearCache()` drops the compiled programs when the sources change shape at runtime and the cache should not keep
-them.
+A program is a snapshot of the name space : registering a new name afterwards does not change a program you
+already hold , so compile again when the names change .
 
 ## Report an error to a designer
 

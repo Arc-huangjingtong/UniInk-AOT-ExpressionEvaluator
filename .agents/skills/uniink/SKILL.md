@@ -5,7 +5,7 @@ license: MIT
 compatibility: .NET Standard 2.0+ or Unity 2021.3+ (C# 9, IL2CPP supported). No runtime dependencies, no network, works offline.
 metadata:
   package: Arc.UniInk
-  version: "2.0.0"
+  version: "3.0.0"
   min-unity: "2021.3"
   min-dotnet: "netstandard2.0"
   repository: https://github.com/Arc-huangjingtong/UniInk-AOT-ExpressionEvaluator
@@ -29,8 +29,8 @@ using Arc.UniInk;
 
 var ink = new UniInk();
 
-var value  = ink.Evaluate("1 + 2 * 3");   // InkValue owned by the caller
-var answer = value.GetResult_Int();       // 7 , and the instance goes back to the pool
+var value  = ink.Evaluate("1 + 2 * 3");   // InkValue , a struct : a copy is a copy
+var answer = value.GetResult_Int();       // 7 , nothing to release
 ```
 
 ```csharp
@@ -40,9 +40,10 @@ var r = ink.EvaluateInt("if ( hp < 20 ) { return 1 } else { return 0 }");
 
 ## The two rules that break code
 
-1. **Release what you get.** `Evaluate` returns a pooled `InkValue`. Read it with
-   `GetResult_Int` / `_Bool` / `_Float` / `_Double` / `_Char` / `_String` / `_Object` ( they release it ) or call
-   `InkValue.Release( value )` . Forgetting it drains the pool and turns "zero allocation" into "allocates".
+1. **Nothing to release.** `Evaluate` answers an `InkValue` , a struct. Read it with
+   `GetResult_Int` / `_Bool` / `_Float` / `_Double` / `_Char` / `_String` / `_Object` ( they throw on a type
+   mismatch ) or with the raw `ValueInt` / `ValueObject` properties , which answer a default instead . An empty
+   expression answers `IsNull`.
 2. **Do not write syntax the language does not have.** `while` , `for` , `a[0]` , `a.b` , `(int)x` , `x ? y : z` ,
    `switch` , `++` , `+=` , string interpolation and `1 + true` all throw `InkSyntaxException`.
 
@@ -53,9 +54,9 @@ var r = ink.EvaluateInt("if ( hp < 20 ) { return 1 } else { return 0 }");
 | a formula with numbers and comparison | plain `Evaluate` , see [references/syntax.md](references/syntax.md) |
 | a condition with branches | `Evaluate_IfStatement` in the core , `EvaluateInt` in `UniInk.Extensions.cs` |
 | reading a game value inside the expression | `RegisterVariable` ( a cell ) , then assign to it to write back |
-| a value that must refresh on each read | `InkValue.SetGetter` |
-| writing an assignment back into your own field | `InkValue.SetSetter` or `RegisterVariable( name , cell , setter )` |
-| a custom function | `RegisterFunction( name , new InkFunction( args => … ) )` |
+| a value that must refresh on each read | `new InkVariable { OnRead = cell => … }` |
+| writing an assignment back into your own field | `new InkVariable { OnWrite = value => … }` |
+| a custom function | `RegisterFunction( name , ( args => … ) )` |
 | filtering a list with a lambda | register a helper like `FLT( Config , var c => GET( c , Rarity ) == 2 )` |
 | evaluating the same expression in a loop | `ink.Evaluate(source)` — the compiled program is cached by source , see [references/recipes.md](references/recipes.md) |
 | loops , arrays , classes , casts | **not supported** — tell the user, do not fake it |
@@ -97,5 +98,5 @@ guards the result and reports `InkSyntaxException` with its position.
 - register functions through reflection or attributes ( `[InkMethod]` style ) — it cannot work on IL2CPP
 - keep a lambda argument or an `InkValue` from one `Evaluate` call alive after it returns
 - mutate a registered cell from another thread while an evaluation is running
-- use an `InkValue` after `Release` — the instance is already back in the pool
-- call `ClearCache` ( it clears the pools of the calling thread ) in the middle of an evaluation
+- keep the `InkArgs` window after the function returns — it points into the machine stack
+- share a compiled program between threads while something registers names on the interpreter
